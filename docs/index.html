@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="es-CL">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F8F9FC" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: blob: https:; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; base-uri 'self'; form-action 'self'">
+<title>Eventos</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<!-- ============ Billetera ============ -->
+<section id="v-wallet" class="view" aria-label="Billetera">
+  <header class="topbar">
+    <h1 class="title-l">Eventos</h1>
+    <button class="icon-btn" id="btn-ajustes" aria-label="Ajustes"><svg aria-hidden="true"><use href="#i-ajustes"/></svg></button>
+  </header>
+
+  <div id="banner" class="banner" hidden></div>
+
+  <label class="search">
+    <svg aria-hidden="true"><use href="#i-buscar"/></svg>
+    <input id="buscar" type="search" placeholder="Buscar en tus eventos" aria-label="Buscar en tus eventos" autocomplete="off">
+  </label>
+
+  <div class="chips" role="toolbar" aria-label="Filtros">
+    <label class="chip chip-select" data-f="cuando"><span>Próximos</span><svg aria-hidden="true"><use href="#i-flecha-abajo"/></svg>
+      <select id="f-cuando" aria-label="Cuándo">
+        <option value="proximos">Próximos</option><option value="hoy">Hoy</option>
+        <option value="finde">Este fin de semana</option><option value="semana">Próximos 7 días</option>
+        <option value="mes">Este mes</option><option value="pasados">Pasados</option><option value="todos">Todos</option>
+      </select></label>
+    <button class="chip" id="f-gratis" aria-pressed="false">Gratis</button>
+    <button class="chip" id="f-pagado" aria-pressed="false">Pagado</button>
+    <label class="chip chip-select" data-f="publico"><span>Público</span><svg aria-hidden="true"><use href="#i-flecha-abajo"/></svg>
+      <select id="f-publico" aria-label="Público">
+        <option value="">Público: todos</option><option value="familiar">Familiar</option>
+        <option value="adultos">Adultos</option><option value="niños">Niños</option>
+      </select></label>
+    <label class="chip chip-select" data-f="categoria"><span>Categoría</span><svg aria-hidden="true"><use href="#i-flecha-abajo"/></svg>
+      <select id="f-categoria" aria-label="Categoría"></select></label>
+    <label class="chip chip-select" data-f="comuna"><span>Comuna</span><svg aria-hidden="true"><use href="#i-flecha-abajo"/></svg>
+      <select id="f-comuna" aria-label="Comuna"></select></label>
+  </div>
+
+  <main id="lista" class="wallet" aria-live="polite"></main>
+
+  <button class="fab" id="btn-nuevo"><svg aria-hidden="true"><use href="#i-mas"/></svg><span>Agregar</span></button>
+</section>
+
+<!-- ============ Nuevo evento ============ -->
+<section id="v-nuevo" class="view" aria-label="Nuevo evento" hidden>
+  <header class="topbar">
+    <button class="icon-btn" data-back aria-label="Volver"><svg aria-hidden="true"><use href="#i-atras"/></svg></button>
+    <h1 class="title-m">Nuevo evento</h1>
+  </header>
+  <div class="pad stack">
+    <p class="body-m muted">Comparte desde Instagram, Chrome u otra app con el botón <strong>Compartir → Eventos</strong>, o agrégalo aquí.</p>
+    <label class="option-card" for="in-imagen">
+      <span class="option-icon"><svg aria-hidden="true"><use href="#i-imagen"/></svg></span>
+      <span><strong class="title-s">Subir captura o afiche</strong><span class="body-s muted">Gemini lee la imagen y arma la ficha</span></span>
+      <input id="in-imagen" type="file" accept="image/*" class="visually-hidden">
+    </label>
+    <form id="form-link" class="option-card column">
+      <span class="row"><span class="option-icon"><svg aria-hidden="true"><use href="#i-link"/></svg></span>
+        <span><strong class="title-s">Pegar link</strong><span class="body-s muted">Página del evento, Instagram, Passline, etc.</span></span></span>
+      <div class="field"><input id="in-url" type="url" inputmode="url" placeholder="https://…" aria-label="Link del evento" required></div>
+      <div class="row end"><button type="button" class="btn text" id="btn-pegar">Pegar</button><button class="btn filled">Leer link</button></div>
+    </form>
+    <button class="option-card" id="btn-manual">
+      <span class="option-icon"><svg aria-hidden="true"><use href="#i-editar"/></svg></span>
+      <span><strong class="title-s">Completar a mano</strong><span class="body-s muted">Sin leer nada</span></span>
+    </button>
+  </div>
+</section>
+
+<!-- ============ Leyendo ============ -->
+<section id="v-leyendo" class="view center" aria-label="Leyendo" hidden>
+  <div class="spinner" aria-hidden="true"></div>
+  <p class="title-m" id="leyendo-txt">Leyendo el evento…</p>
+  <p class="body-m muted">Esto toma unos segundos.</p>
+</section>
+
+<!-- ============ Borrador / edición ============ -->
+<section id="v-ficha" class="view" aria-label="Ficha del evento" hidden>
+  <header class="topbar">
+    <button class="icon-btn" data-back aria-label="Cancelar"><svg aria-hidden="true"><use href="#i-cerrar"/></svg></button>
+    <h1 class="title-m" id="ficha-titulo">Revisa la ficha</h1>
+  </header>
+  <form id="form-ficha" class="pad stack" novalidate>
+    <div id="ficha-aviso" class="banner warn" hidden></div>
+    <img id="ficha-img" class="ficha-img" alt="" hidden>
+    <div class="field" data-campo="nombre"><label for="c-nombre">Nombre</label><input id="c-nombre" name="nombre" required maxlength="200"></div>
+    <div class="grid2">
+      <div class="field" data-campo="fecha_inicio"><label for="c-fecha_inicio">Fecha</label><input id="c-fecha_inicio" name="fecha_inicio" type="date"></div>
+      <div class="field" data-campo="fecha_fin"><label for="c-fecha_fin">Hasta (opcional)</label><input id="c-fecha_fin" name="fecha_fin" type="date"></div>
+    </div>
+    <div class="field" data-campo="horario"><label for="c-horario">Horario</label><input id="c-horario" name="horario" placeholder="20:00 o 19:00–22:00" maxlength="60"></div>
+    <div class="field" data-campo="lugar"><label for="c-lugar">Lugar</label><input id="c-lugar" name="lugar" maxlength="200"></div>
+    <div class="field" data-campo="comuna"><label for="c-comuna">Comuna</label><input id="c-comuna" name="comuna" list="comunas" maxlength="60"></div>
+    <div class="field" data-campo="precio">
+      <label for="c-precio">Precio (CLP)</label>
+      <div class="row"><input id="c-precio" name="precio" inputmode="numeric" placeholder="15000" maxlength="12">
+        <label class="check"><input type="checkbox" id="c-gratis"> Gratis</label></div>
+    </div>
+    <fieldset class="field" data-campo="publico"><legend>Público</legend>
+      <div class="row wrap">
+        <label class="check"><input type="checkbox" name="publico" value="familiar"> Familiar</label>
+        <label class="check"><input type="checkbox" name="publico" value="adultos"> Adultos</label>
+        <label class="check"><input type="checkbox" name="publico" value="niños"> Niños</label>
+      </div>
+    </fieldset>
+    <div class="field" data-campo="categoria"><label for="c-categoria">Categoría</label><select id="c-categoria" name="categoria"></select></div>
+    <div class="field" data-campo="organizador"><label for="c-organizador">Organizador</label><input id="c-organizador" name="organizador" maxlength="200"></div>
+    <div class="field" data-campo="descripcion"><label for="c-descripcion">Descripción</label><textarea id="c-descripcion" name="descripcion" rows="3" maxlength="1000"></textarea></div>
+    <div class="field" data-campo="fuente_url"><label for="c-fuente_url">Link de la fuente</label><input id="c-fuente_url" name="fuente_url" type="url" maxlength="1000"></div>
+    <div class="row end sticky-actions">
+      <button type="button" class="btn text" data-back>Descartar</button>
+      <button class="btn filled" id="btn-guardar">Guardar en billetera</button>
+    </div>
+  </form>
+</section>
+
+<!-- ============ Detalle ============ -->
+<section id="v-detalle" class="view" aria-label="Detalle del evento" hidden>
+  <header class="topbar">
+    <button class="icon-btn" data-back aria-label="Volver"><svg aria-hidden="true"><use href="#i-atras"/></svg></button>
+    <span class="grow"></span>
+    <button class="icon-btn" id="btn-editar" aria-label="Editar"><svg aria-hidden="true"><use href="#i-editar"/></svg></button>
+    <button class="icon-btn" id="btn-archivar" aria-label="Archivar"><svg aria-hidden="true"><use href="#i-archivar"/></svg></button>
+  </header>
+  <div id="detalle" class="pad stack"></div>
+</section>
+
+<!-- ============ Ajustes ============ -->
+<section id="v-ajustes" class="view" aria-label="Ajustes" hidden>
+  <header class="topbar">
+    <button class="icon-btn" data-back aria-label="Volver"><svg aria-hidden="true"><use href="#i-atras"/></svg></button>
+    <h1 class="title-m">Ajustes</h1>
+  </header>
+  <form id="form-ajustes" class="pad stack">
+    <p class="body-m muted">Estos datos quedan solo en este teléfono.</p>
+    <div class="field"><label for="a-url">URL del script (termina en /exec)</label><input id="a-url" type="url" placeholder="https://script.google.com/macros/s/…/exec"></div>
+    <div class="field"><label for="a-client">ID de cliente de Google</label><input id="a-client" placeholder="…apps.googleusercontent.com"></div>
+    <details class="field"><summary class="body-m">Clave de respaldo (solo si el inicio de sesión con Google falla)</summary>
+      <input id="a-secret" type="password" autocomplete="off" aria-label="Clave de respaldo"></details>
+    <div class="row end"><button class="btn filled">Guardar</button></div>
+    <hr>
+    <h2 class="title-s">Cuenta</h2>
+    <p class="body-m" id="a-cuenta">Sin sesión iniciada.</p>
+    <div id="gsi-btn"></div>
+    <div class="row"><button type="button" class="btn tonal" id="btn-probar">Probar conexión</button><button type="button" class="btn text" id="btn-salir">Cerrar sesión</button></div>
+    <p class="body-m" id="a-estado" role="status"></p>
+    <hr>
+    <p class="body-s muted">Versión 1.0 · Uso personal. Tus eventos viven en tu Google Sheet; las capturas en una carpeta privada de tu Drive.</p>
+  </form>
+</section>
+
+<div id="snackbar" class="snackbar" role="status" aria-live="polite" hidden></div>
+<input type="file" id="in-imagen-2" accept="image/*" class="visually-hidden" aria-hidden="true" tabindex="-1">
+
+<datalist id="comunas"></datalist>
+
+<!-- Íconos (trazos propios, estilo Material) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-mas" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-atras" viewBox="0 0 24 24"><path d="M20 12H5M11 5l-7 7 7 7"/></symbol>
+    <symbol id="i-cerrar" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="i-ajustes" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol>
+    <symbol id="i-buscar" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></symbol>
+    <symbol id="i-flecha-abajo" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5"/></symbol>
+    <symbol id="i-imagen" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="9" cy="10" r="1.6"/><path d="M4 17l5-4.5 4 3.5 3-2.5 4.5 4"/></symbol>
+    <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></symbol>
+    <symbol id="i-editar" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></symbol>
+    <symbol id="i-archivar" viewBox="0 0 24 24"><rect x="3.5" y="4" width="17" height="4.5" rx="1"/><path d="M5 8.5V19a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8.5M10 12.5h4"/></symbol>
+    <symbol id="i-campana" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></symbol>
+    <symbol id="i-calendario" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-6.5-6.2-6.5-11a6.5 6.5 0 0 1 13 0c0 4.8-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></symbol>
+    <symbol id="i-abrir" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></symbol>
+    <symbol id="i-reloj" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+    <symbol id="i-ticket" viewBox="0 0 24 24"><path d="M3.5 8a2 2 0 0 0 0 4v0a2 2 0 0 1 0 4V18h17v-2a2 2 0 0 1 0-4 2 2 0 0 0 0-4V6h-17z"/><path d="M14 6v12" stroke-dasharray="2 2"/></symbol>
+    <symbol id="i-personas" viewBox="0 0 24 24"><circle cx="9" cy="8.5" r="3"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0"/><circle cx="16.5" cy="9.5" r="2.3"/><path d="M15.5 14.2A4.5 4.5 0 0 1 21 18.5"/></symbol>
+    <symbol id="i-alerta" viewBox="0 0 24 24"><path d="M12 4l9 16H3z"/><path d="M12 10v4.5M12 17.2v.1"/></symbol>
+    <symbol id="i-musica" viewBox="0 0 24 24"><path d="M9 18V5.5l11-2V16"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></symbol>
+    <symbol id="i-estrella" viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8L3.5 9.7l5.9-.8z"/></symbol>
+  </defs>
+</svg>
+
+<script src="app.js"></script>
+</body>
+</html>
