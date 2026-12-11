@@ -412,32 +412,103 @@
   }
 
   /* ---------------- Compartir ---------------- */
-  // El link lleva solo los datos públicos del evento, codificados después del "#":
+  // El link lleva solo los datos públicos del evento, comprimidos después del "#":
   // GitHub Pages nunca los recibe, y la página e.html no usa tu sesión, el script ni la hoja.
-  function linkCompartir(ev) {
-    const o = { n: ev.nombre, fi: ev.fecha_inicio, ff: ev.fecha_fin && ev.fecha_fin !== ev.fecha_inicio ? ev.fecha_fin : '',
-      h: ev.horario, l: ev.lugar, c: ev.comuna, p: ev.precio, k: ev.categoria, o: ev.organizador,
-      d: ev.descripcion, pu: ev.publico || [], u: urlSegura(ev.fuente_url), col: colores[ev.id] || '' };
-    Object.keys(o).forEach((k) => { if (!o[k] || (Array.isArray(o[k]) && !o[k].length)) delete o[k]; });
-    const bytes = new TextEncoder().encode(JSON.stringify(o));
-    const b64 = btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-    return new URL('e.html', location.href.split('#')[0]).href + '#' + b64;
+  const b64url = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  async function linkCompartir(ev) {
+    const desc = String(ev.descripcion || '');
+    const a = [ev.nombre || '', ev.fecha_inicio || '', ev.fecha_fin && ev.fecha_fin !== ev.fecha_inicio ? ev.fecha_fin : '',
+      ev.horario || '', ev.lugar || '', ev.comuna || '', ev.precio || '', Math.max(0, CATEGORIAS.indexOf(ev.categoria)),
+      ev.organizador || '', desc.length > 140 ? desc.slice(0, 139) + '…' : desc, (ev.publico || []).join(','),
+      urlSegura(ev.fuente_url), Math.max(0, PALETA.indexOf(colores[ev.id]))];
+    while (a.length && a[a.length - 1] === '') a.pop();
+    const json = new TextEncoder().encode(JSON.stringify(a));
+    let datos;
+    try {
+      // Comprimido (deflate): el link queda varias veces más corto.
+      const zip = new Blob([json]).stream().pipeThrough(new CompressionStream('deflate-raw'));
+      datos = 'z' + b64url(new Uint8Array(await new Response(zip).arrayBuffer()));
+    } catch { datos = 'a' + b64url(json); }
+    return new URL('e.html', location.href.split('#')[0]).href + '#' + datos;
   }
 
-  function abrirCompartir(ev) {
-    const url = linkCompartir(ev);
-    const lineas = [ev.nombre, [cap(fechaLarga(ev)), ev.horario].filter(Boolean).join(', '),
-      [ev.lugar, ev.comuna].filter(Boolean).join(', ')].filter(Boolean);
-    const texto = lineas.join('\n');
+  // Dibuja la tarjeta del evento como imagen PNG (para mandarla por WhatsApp o descargarla).
+  async function tarjetaPNG(ev) {
+    await document.fonts?.ready;
+    const W = 1080, P = 72, ancho = W - P * 2;
+    const fuente = getComputedStyle(document.body).fontFamily;
+    const c = document.createElement('canvas'), g = c.getContext('2d');
+    const partir = (txt, font, max) => {
+      g.font = font; const out = []; let linea = '';
+      for (const w of String(txt).split(/\s+/)) {
+        const prueba = linea ? linea + ' ' + w : w;
+        if (g.measureText(prueba).width > max && linea) { out.push(linea); linea = w; } else linea = prueba;
+      }
+      if (linea) out.push(linea);
+      return out;
+    };
+    const fNombre = `400 76px ${fuente}`, fK = `500 26px ${fuente}`, fV = `400 40px ${fuente}`, fCat = `500 34px ${fuente}`;
+    const precio = precioTxt(ev.precio);
+    const datos = [['Fecha', cap(fechaLarga(ev))], ['Horario', ev.horario || 'Por confirmar'], ...(precio ? [['Precio', precio]] : []),
+      ['Lugar', [ev.lugar, ev.comuna].filter(Boolean).join(', ') || 'Por confirmar'], ...(ev.organizador ? [['Organiza', ev.organizador]] : [])];
+    const nombre = partir(ev.nombre, fNombre, ancho).slice(0, 4);
+    const bloques = datos.map(([k, v]) => [k, partir(v, fV, ancho).slice(0, 3)]);
+    const H = P + 150 + 48 + nombre.length * 90 + 32 + bloques.reduce((t, [, v]) => t + 44 + v.length * 52 + 28, 0) + 40 + P;
+    c.width = W; c.height = H;
+    const color = colores[ev.id] || '#495057';
+    g.fillStyle = color; g.beginPath(); g.roundRect(0, 0, W, H, 64); g.fill();
+    // Avatar con el ícono de la categoría.
+    g.fillStyle = 'rgba(255,255,255,.18)'; g.beginPath(); g.arc(P + 75, P + 75, 75, 0, Math.PI * 2); g.fill();
+    const sym = document.getElementById(icono(ev.categoria));
+    if (sym) {
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${sym.getAttribute('viewBox')}" fill="#fff">${sym.innerHTML}</svg>`;
+      const img = new Image(); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+      try { await img.decode(); g.drawImage(img, P + 75 - 44, P + 75 - 44, 88, 88); } catch { /* sin ícono */ }
+    }
+    g.fillStyle = '#fff'; g.textBaseline = 'middle'; g.font = fCat;
+    g.fillText([cap(ev.categoria || 'evento'), ev.comuna].filter(Boolean).join(' · '), P + 150 + 32, P + 75, ancho - 182);
+    let y = P + 150 + 48; g.textBaseline = 'top'; g.font = fNombre;
+    for (const l of nombre) { g.fillText(l, P, y); y += 90; }
+    y += 32;
+    for (const [k, v] of bloques) {
+      g.globalAlpha = .8; g.font = fK; g.fillText(k.toUpperCase(), P, y); g.globalAlpha = 1; y += 44;
+      g.font = fV; for (const l of v) { g.fillText(l, P, y); y += 52; }
+      y += 28;
+    }
+    g.globalAlpha = .7; g.font = fK; g.fillText('Mis eventos', P, y); g.globalAlpha = 1;
+    const blob = await new Promise((r) => c.toBlob(r, 'image/png'));
+    const nombreArchivo = (ev.nombre || 'evento').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase().slice(0, 40) || 'evento';
+    return new File([blob], nombreArchivo + '.png', { type: 'image/png' });
+  }
+
+  async function abrirCompartir(ev) {
+    const url = await linkCompartir(ev);
+    const dia = ev.fecha_inicio ? parseISO(ev.fecha_inicio).toLocaleDateString('es-CL', { weekday: 'short', day: 'numeric', month: 'short' }).replace(/\./g, '') : '';
+    const cuando = [dia, horaInicio(ev.horario)].filter(Boolean).join(', ');
+    const texto = [ev.nombre, [cuando, ev.comuna].filter(Boolean).join(' · ')].filter(Boolean).join('\n');
+    const dlg = $('#dlg-compartir');
     $('#c-whatsapp').href = 'https://wa.me/?text=' + encodeURIComponent(texto + '\n' + url);
     $('#c-mas').hidden = !navigator.share;
+    $('#c-imagen').hidden = !(navigator.canShare && navigator.canShare({ files: [new File([''], 'x.png', { type: 'image/png' })] }));
     $('#c-copiar').onclick = async () => {
       try { await navigator.clipboard.writeText(url); snack('Link copiado'); }
       catch { prompt('Copia este link:', url); }
-      $('#dlg-compartir').close();
+      dlg.close();
     };
-    $('#c-mas').onclick = () => { $('#dlg-compartir').close(); navigator.share({ title: ev.nombre, text: texto, url }).catch(() => {}); };
-    $('#dlg-compartir').showModal();
+    $('#c-mas').onclick = () => { dlg.close(); navigator.share({ title: ev.nombre, text: texto, url }).catch(() => {}); };
+    $('#c-imagen').onclick = async () => {
+      dlg.close();
+      try { const f = await tarjetaPNG(ev); await navigator.share({ files: [f], text: texto + '\n' + url }); }
+      catch (e) { if (e.name !== 'AbortError') snack('No se pudo compartir la imagen'); }
+    };
+    $('#c-descargar').onclick = async () => {
+      dlg.close();
+      const f = await tarjetaPNG(ev), a = document.createElement('a');
+      a.href = URL.createObjectURL(f); a.download = f.name; a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      snack('Imagen descargada');
+    };
+    dlg.showModal();
   }
 
   function linkCalendar(ev) {

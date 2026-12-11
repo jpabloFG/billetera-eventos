@@ -40,12 +40,30 @@
     return 'https://calendar.google.com/calendar/render?' + p.toString();
   }
 
-  // El link trae los datos en base64url (JSON con claves cortas). Todo se valida y se escapa.
-  function leer() {
+  const CATS = Object.keys(ICONO_CAT);
+  const PALETA = ['#C2255C', '#9C2F6E', '#862E9C', '#5F3DC4', '#3B5BDB', '#1864AB', '#0B7A75', '#2B8A3E', '#A85A00', '#D9480F', '#343A40'];
+  const bytesDe = (b) => Uint8Array.from(atob(b.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+
+  // El link trae los datos en base64url: "z" + lista comprimida, "a" + lista sin comprimir,
+  // o (links antiguos) un objeto JSON con claves cortas. Todo se valida y se escapa.
+  async function decodificar() {
+    const h = location.hash.slice(1);
+    if (h[0] === 'z' || h[0] === 'a') {
+      let bytes = bytesDe(h.slice(1));
+      if (h[0] === 'z') {
+        const s = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+        bytes = new Uint8Array(await new Response(s).arrayBuffer());
+      }
+      const x = JSON.parse(new TextDecoder().decode(bytes));
+      return { n: x[0], fi: x[1], ff: x[2], h: x[3], l: x[4], c: x[5], p: x[6], k: CATS[x[7]] || 'otro', o: x[8], d: x[9],
+        pu: String(x[10] || '').split(',').filter(Boolean), u: x[11], col: PALETA[x[12]] || '' };
+    }
+    return JSON.parse(new TextDecoder().decode(bytesDe(h)));
+  }
+
+  async function leer() {
     try {
-      const b = location.hash.slice(1).replace(/-/g, '+').replace(/_/g, '/');
-      const bytes = Uint8Array.from(atob(b), (c) => c.charCodeAt(0));
-      const o = JSON.parse(new TextDecoder().decode(bytes));
+      const o = await decodificar();
       const t = (v, n) => String(v || '').slice(0, n);
       const ev = {
         nombre: t(o.n, 200), fecha_inicio: iso(o.fi), fecha_fin: iso(o.ff), horario: t(o.h, 60),
@@ -58,8 +76,8 @@
     } catch { return null; }
   }
 
-  function pintar() {
-    const ev = leer();
+  async function pintar() {
+    const ev = await leer();
     if (!ev) {
       $('#evento').innerHTML = '<div class="banner warn"><span>Este link no trae un evento válido. Pide que te lo compartan de nuevo.</span></div>';
       return;
