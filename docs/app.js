@@ -267,7 +267,7 @@
   }
 
   /* ---------------- Pintar billetera ---------------- */
-  // Ícono por categoría (Phosphor Icons, duotone). Se usa como avatar en vez de la captura.
+  // Ícono por categoría (Phosphor Icons, duotone). Se usa como avatar cuando el evento no tiene foto.
   const ICONO_CAT = { 'música': 'ph-music-notes', 'teatro': 'ph-mask-happy', 'exposición': 'ph-palette', 'cine': 'ph-film-slate', 'danza': 'ph-person-simple-tai-chi', 'feria': 'ph-storefront', 'gastronomía': 'ph-fork-knife', 'deporte': 'ph-person-simple-run', 'taller': 'ph-paint-brush', 'charla': 'ph-microphone-stage', 'infantil': 'ph-balloon', 'fiesta': 'ph-confetti', 'otro': 'ph-ticket' };
   const icono = (c) => ICONO_CAT[c] || 'ph-ticket';
   const CRITICOS = ['fecha_inicio', 'horario', 'comuna'];
@@ -336,11 +336,19 @@
         ${revisar ? '<span class="revisar" title="Revisar día, hora o comuna" aria-label="Revisar"><svg aria-hidden="true"><use href="#i-alerta"/></svg></span>' : ''}
         <span class="fecha">${esc([fechaCorta(ev.fecha_inicio), horaInicio(ev.horario)].filter(Boolean).join(' · '))}</span></span>
       <span class="nombre">${esc(ev.nombre)}</span>
-      <span class="avatar" aria-hidden="true"><svg class="ph"><use href="#${icono(ev.categoria)}"/></svg></span>
+      ${avatar(ev)}
       <span class="pie">${ev.avisar ? '<svg class="bell" aria-label="Con aviso" role="img"><use href="#i-campana"/></svg>' : ''}
         <span class="lugar">${esc(ev.lugar || '')}</span>
         ${precioTxt(ev.precio) ? `<span class="precio">${esc(precioTxt(ev.precio))}</span>` : ''}</span>
     </button>`;
+  }
+
+  // Avatar circular: la foto capturada del evento si existe; si no, el ícono de la categoría.
+  // Solo se usan miniaturas guardadas en la propia billetera (data:), no imágenes de otros sitios.
+  function avatar(ev) {
+    const foto = /^data:image\/(jpeg|png|webp);base64,/i.test(ev.miniatura || '') ? ev.miniatura : '';
+    return foto ? `<span class="avatar foto" aria-hidden="true"><img src="${esc(foto)}" alt=""></span>`
+      : `<span class="avatar" aria-hidden="true"><svg class="ph"><use href="#${icono(ev.categoria)}"/></svg></span>`;
   }
 
   // Tarjeta provisoria mientras Gemini lee una captura (o si la lectura falló).
@@ -377,7 +385,7 @@
     const revisar = (ev.campos_a_revisar || []).filter((c) => CRITICOS.includes(c));
     $('#detalle').innerHTML = `
       <article class="pase-grande cat-${esc(ev.categoria || 'otro')}"${estiloColor(ev)}>
-        <div class="encabezado"><span class="avatar" aria-hidden="true"><svg class="ph"><use href="#${icono(ev.categoria)}"/></svg></span>
+        <div class="encabezado">${avatar(ev)}
           <span class="label-m">${esc([cap(ev.categoria || 'evento'), ev.comuna].filter(Boolean).join(' · '))}</span></div>
         <h2 class="nombre">${esc(ev.nombre)}</h2>
         <div class="datos">
