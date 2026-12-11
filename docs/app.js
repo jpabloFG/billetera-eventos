@@ -65,7 +65,7 @@
       s.async = true;
       s.onload = () => {
         google.accounts.id.initialize({
-          client_id: st.config.clientId,
+          client_id: limpiarId(st.config.clientId),
           callback: alRecibirCredencial,
           auto_select: true,
           use_fedcm_for_prompt: true,
@@ -771,9 +771,10 @@
     const f = $('#form-ajustes');
     f.addEventListener('submit', (e) => {
       e.preventDefault();
-      const scriptUrl = $('#a-url').value.trim(), clientId = $('#a-client').value.trim();
-      if (scriptUrl && !/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(scriptUrl)) { estado('La URL debe ser la del despliegue y terminar en /exec.'); return; }
-      if (clientId && !/\.apps\.googleusercontent\.com$/.test(clientId)) { estado('El ID de cliente termina en .apps.googleusercontent.com'); return; }
+      const scriptUrl = limpiarDato($('#a-url').value), clientId = limpiarId($('#a-client').value);
+      $('#a-url').value = scriptUrl; $('#a-client').value = clientId;
+      if (scriptUrl && !URL_SCRIPT.test(scriptUrl)) { estado('La URL debe ser la del despliegue y terminar en /exec.'); return; }
+      if (clientId && !ID_CLIENTE.test(clientId)) { estado('El ID de cliente no tiene el formato esperado: números, un guion, letras y números, y termina en .apps.googleusercontent.com. Revisa que el teclado no haya cambiado letras.'); return; }
       const cambioCliente = clientId !== st.config.clientId;
       st.config = { scriptUrl, clientId, secret: $('#a-secret').value };
       guardarJSON(LS.config, st.config);
@@ -790,6 +791,7 @@
         estado(e.message === 'NECESITA_SESION' ? 'Primero inicia sesión con el botón de Google.' : 'Falló: ' + e.message);
       }
     });
+    $('#btn-pasar').addEventListener('click', mostrarConfigQR);
     $('#btn-salir').addEventListener('click', () => {
       st.token = null; st.email = ''; sessionStorage.removeItem('ev.tok');
       if (window.google?.accounts?.id) google.accounts.id.disableAutoSelect();
@@ -797,8 +799,63 @@
     });
   }
   const estado = (t) => { $('#a-estado').textContent = t; };
+
+  // Quita espacios, saltos de línea y caracteres invisibles que se cuelan al copiar y pegar en el teléfono.
+  const limpiarDato = (v) => String(v || '').replace(/[\s\u200B-\u200D\u2060\uFEFF]/g, '');
+  // El ID de cliente no es una URL: se quita un "https://" o una "/" final si se pegaron por error.
+  const limpiarId = (v) => limpiarDato(v).replace(/^https?:\/\//i, '').replace(/\/+$/, '').toLowerCase();
+  const URL_SCRIPT = /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/;
+  const ID_CLIENTE = /^\d+-[a-z0-9]+\.apps\.googleusercontent\.com$/;
+
+  // Link de configuración para pasar la URL del script y el ID de cliente a otro dispositivo.
+  // Los datos van después del "#", así que no llegan a ningún servidor. La clave de respaldo no se incluye.
+  function linkConfig() {
+    const json = new TextEncoder().encode(JSON.stringify({ u: st.config.scriptUrl, c: st.config.clientId }));
+    const b64 = btoa(String.fromCharCode(...json)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    return location.href.split('#')[0] + '#/config/' + b64;
+  }
+  function leerLinkConfig(h) {
+    try {
+      const b64 = h.slice('#/config/'.length).replace(/-/g, '+').replace(/_/g, '/');
+      const o = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))));
+      const u = limpiarDato(o.u), c = limpiarId(o.c);
+      return URL_SCRIPT.test(u) && ID_CLIENTE.test(c) ? { u, c } : null;
+    } catch { return null; }
+  }
+  let qrListo = null;
+  function cargarQR() {
+    qrListo = qrListo || new Promise((ok, mal) => {
+      const s = document.createElement('script'); s.src = 'qrcode.js';
+      s.onload = () => ok(); s.onerror = () => { qrListo = null; mal(new Error('No se pudo cargar el generador de QR')); };
+      document.head.appendChild(s);
+    });
+    return qrListo;
+  }
+  async function mostrarConfigQR() {
+    const caja = $('#a-qr');
+    if (!caja.hidden) { caja.hidden = true; return; }
+    const link = linkConfig();
+    $('#a-qr-img').innerHTML = '';
+    try {
+      await cargarQR();
+      const q = qrcode(0, 'M'); q.addData(link); q.make();
+      $('#a-qr-img').innerHTML = q.createSvgTag({ cellSize: 5, margin: 4, scalable: true });
+    } catch (e) { estado(e.message); }
+    caja.hidden = false;
+    $('#a-qr-copiar').onclick = async () => {
+      try { await navigator.clipboard.writeText(link); snack('Link de configuración copiado'); }
+      catch { snack('No se pudo copiar el link'); }
+    };
+  }
   function pintarAjustes() {
     $('#a-url').value = st.config.scriptUrl; $('#a-client').value = st.config.clientId; $('#a-secret').value = st.config.secret || '';
+    $('#a-pasar').hidden = !(st.config.scriptUrl && st.config.clientId);
+    $('#a-qr').hidden = true;
+    if (st.configRecibida) {
+      $('#a-url').value = st.configRecibida.u; $('#a-client').value = st.configRecibida.c;
+      st.configRecibida = null;
+      estado('Se cargaron los datos desde el link de configuración. Revísalos y toca Guardar; luego inicia sesión con Google.');
+    }
     pintarCuenta();
     if (st.config.clientId) {
       cargarGSI().then(() => {
@@ -820,6 +877,11 @@
   function mostrar(v) { VISTAS.forEach((x) => { $('#v-' + x).hidden = x !== v; }); window.scrollTo(0, 0); }
   function render() {
     const h = location.hash || '#/';
+    if (h.startsWith('#/config/')) {
+      const cfg = leerLinkConfig(h);
+      if (cfg) st.configRecibida = cfg; else snack('El link de configuración no es válido');
+      navegar('#/ajustes', true); return;
+    }
     if (h.startsWith('#/evento/')) { mostrar('detalle'); pintarDetalle(decodeURIComponent(h.slice(9))); return; }
     switch (h) {
       case '#/nuevo': mostrar('nuevo'); break;
@@ -900,7 +962,7 @@
 
     if (demo()) mostrarBanner('Modo demostración con eventos de ejemplo. Conecta tu script en Ajustes.', 'Ajustes', () => navegar('#/ajustes'));
     render();
-    if (location.hash !== '#/compartido') cargarEventos();
+    if (location.hash !== '#/compartido' && !location.hash.startsWith('#/config/')) cargarEventos();
 
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(console.error);
   }

@@ -163,11 +163,19 @@
   </header>
   <form id="form-ajustes" class="pad stack">
     <p class="body-m muted">Estos datos quedan solo en este teléfono.</p>
-    <div class="field"><label for="a-url">URL del script (termina en /exec)</label><input id="a-url" type="url" placeholder="https://script.google.com/macros/s/…/exec"></div>
-    <div class="field"><label for="a-client">ID de cliente de Google</label><input id="a-client" placeholder="…apps.googleusercontent.com"></div>
+    <div class="field"><label for="a-url">URL del script (termina en /exec)</label><input id="a-url" type="url" placeholder="https://script.google.com/macros/s/…/exec" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false"></div>
+    <div class="field"><label for="a-client">ID de cliente de Google</label><input id="a-client" placeholder="…apps.googleusercontent.com" inputmode="url" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false"></div>
     <details class="field"><summary class="body-m">Clave de respaldo (solo si el inicio de sesión con Google falla)</summary>
       <input id="a-secret" type="password" autocomplete="off" aria-label="Clave de respaldo"></details>
     <div class="row end"><button class="btn filled">Guardar</button></div>
+    <div id="a-pasar" class="stack" hidden>
+      <button type="button" class="btn tonal" id="btn-pasar">Configurar otro dispositivo</button>
+      <div id="a-qr" class="qr-config" hidden>
+        <div id="a-qr-img" class="qr-img" role="img" aria-label="Código QR con la configuración"></div>
+        <p class="body-s muted">Escanéalo con la cámara del teléfono y ábrelo en Chrome. El link lleva la URL del script y el ID de cliente, no la clave de respaldo.</p>
+        <button type="button" class="btn text" id="a-qr-copiar">Copiar link</button>
+      </div>
+    </div>
     <hr>
     <h2 class="title-s">Cuenta</h2>
     <p class="body-m" id="a-cuenta">Sin sesión iniciada.</p>
