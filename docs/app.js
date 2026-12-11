@@ -679,7 +679,10 @@
         reemplazar(guardado);
         st.pendientes = st.pendientes.filter((x) => x !== p);
         const dudas = (guardado.campos_a_revisar || []).some((c) => CRITICOS.includes(c));
-        snack(`“${guardado.nombre}” quedó en tu billetera${dudas ? '. Revisa el día, la hora o la comuna.' : '.'}`);
+        const ver = () => navegar('#/evento/' + encodeURIComponent(guardado.id));
+        if (demo()) snack(`Modo demostración: “${guardado.nombre}” no se guardó en tu hoja. Conecta tu script en Ajustes.`, 'Ver', ver);
+        else if (!pasaFiltros(guardado)) snack(`“${guardado.nombre}” quedó en tu billetera, pero no aparece con el filtro actual${guardado.fecha_inicio ? ' (fecha leída: ' + fechaCorta(guardado.fecha_inicio) + ' ' + guardado.fecha_inicio.slice(0, 4) + ')' : ''}.`, 'Ver', ver);
+        else snack(`“${guardado.nombre}” quedó en tu billetera${dudas ? '. Revisa el día, la hora o la comuna.' : '.'}`, 'Ver', ver);
       }
     } catch (e) {
       const sesion = e.message === 'NECESITA_SESION' || e.code === 401;
@@ -896,7 +899,15 @@
 
   /* ---------------- UI compartida ---------------- */
   let snackT;
-  function snack(t) { const s = $('#snackbar'); s.textContent = t; s.hidden = false; clearTimeout(snackT); snackT = setTimeout(() => { s.hidden = true; }, 4000); }
+  function snack(t, accion, fn) {
+    const s = $('#snackbar'); s.textContent = ''; s.hidden = false;
+    const span = document.createElement('span'); span.textContent = t; s.appendChild(span);
+    if (accion) {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'btn text'; b.textContent = accion;
+      b.onclick = () => { s.hidden = true; fn(); }; s.appendChild(b);
+    }
+    clearTimeout(snackT); snackT = setTimeout(() => { s.hidden = true; }, accion ? 8000 : 4000);
+  }
   function mostrarBanner(txt, accion, fn) {
     const b = $('#banner'); b.hidden = false; b.innerHTML = `<span>${esc(txt)}</span>`;
     if (accion) { const btn = document.createElement('button'); btn.className = 'btn text'; btn.textContent = accion; btn.onclick = fn; b.appendChild(btn); }

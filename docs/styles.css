@@ -11,7 +11,7 @@
   --surface-c-high: #E6E8EE; --surface-c-highest: #E1E2E8;
   --on-surface: #191C20; --on-surface-variant: #44474F;
   --outline: #74777F; --outline-variant: #C4C6D0;
-  --inverse-surface: #2E3036; --inverse-on-surface: #EFF0F7;
+  --inverse-surface: #2E3036; --inverse-on-surface: #EFF0F7; --inverse-primary: #B4C5FF;
   --shadow: 0 1px 2px rgb(0 0 0 / .18), 0 2px 6px 2px rgb(0 0 0 / .08);
   --shadow-3: 0 4px 8px 3px rgb(0 0 0 / .12), 0 1px 3px rgb(0 0 0 / .2);
   --font: "Google Sans Text", "Google Sans", Roboto, "Segoe UI", system-ui, sans-serif;
@@ -35,7 +35,7 @@
     --surface-c-high: #282A2F; --surface-c-highest: #33353A;
     --on-surface: #E2E2E9; --on-surface-variant: #C4C6D0;
     --outline: #8E9099; --outline-variant: #44474F;
-    --inverse-surface: #E2E2E9; --inverse-on-surface: #2E3036;
+    --inverse-surface: #E2E2E9; --inverse-on-surface: #2E3036; --inverse-primary: #3451B2;
   }
 }
 
@@ -231,3 +231,6 @@ dialog.sheet .btn.text { display: flex; margin: 8px auto 0; }
 .qr-config { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
 .qr-img { width: 220px; height: 220px; background: #fff; border-radius: 12px; padding: 4px; }
 .qr-img svg { width: 100%; height: 100%; display: block; }
+.snackbar { display: flex; align-items: center; gap: 8px; }
+.snackbar > span { flex: 1; }
+.snackbar .btn { color: var(--inverse-primary); flex: none; min-height: 36px; padding: 0 8px; }
