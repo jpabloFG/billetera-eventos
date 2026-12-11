@@ -44,7 +44,8 @@
     const f = (iso) => parseISO(iso).toLocaleDateString('es-CL', { weekday: 'long', day: 'numeric', month: 'long' });
     return ev.fecha_fin && ev.fecha_fin !== ev.fecha_inicio ? `${f(ev.fecha_inicio)} al ${f(ev.fecha_fin)}` : f(ev.fecha_inicio);
   }
-  const precioTxt = (p) => p === 'gratis' ? 'Gratis' : (p ? '$' + Number(p).toLocaleString('es-CL') : '');
+  // Precio: monto solo si la fuente lo indica, 'Gratis' si lo dice; si no, 'Por confirmar'.
+  const precioTxt = (p) => p === 'gratis' ? 'Gratis' : (/^\d+$/.test(String(p || '')) ? '$' + Number(p).toLocaleString('es-CL') : 'Por confirmar');
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const urlSegura = (u) => /^https:\/\//i.test(u || '') ? u : '';
   const imgSegura = (u) => /^(data:image\/(jpeg|png|webp);base64,|https:\/\/)/i.test(u || '') ? u : '';
