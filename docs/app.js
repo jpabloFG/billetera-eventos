@@ -262,8 +262,9 @@
 
   /* ---------------- Pintar billetera ---------------- */
   // Ícono por categoría (Phosphor Icons, duotone). Se usa como avatar en vez de la captura.
-  const ICONO_CAT = { 'música': 'ph-music-notes', 'teatro': 'ph-mask-happy', 'exposición': 'ph-palette', 'cine': 'ph-film-slate', 'danza': 'ph-person-arms-spread', 'feria': 'ph-storefront', 'gastronomía': 'ph-fork-knife', 'deporte': 'ph-person-simple-run', 'taller': 'ph-paint-brush', 'charla': 'ph-microphone-stage', 'infantil': 'ph-balloon', 'fiesta': 'ph-confetti', 'otro': 'ph-ticket' };
+  const ICONO_CAT = { 'música': 'ph-music-notes', 'teatro': 'ph-mask-happy', 'exposición': 'ph-palette', 'cine': 'ph-film-slate', 'danza': 'ph-person-simple-tai-chi', 'feria': 'ph-storefront', 'gastronomía': 'ph-fork-knife', 'deporte': 'ph-person-simple-run', 'taller': 'ph-paint-brush', 'charla': 'ph-microphone-stage', 'infantil': 'ph-balloon', 'fiesta': 'ph-confetti', 'otro': 'ph-ticket' };
   const icono = (c) => ICONO_CAT[c] || 'ph-ticket';
+  const CRITICOS = ['fecha_inicio', 'horario', 'comuna'];
 
   function pintarLista() {
     actualizarComunas();
@@ -296,7 +297,8 @@
 
   function tarjeta(ev) {
     const pasado = ev.fecha_inicio && (ev.fecha_fin || ev.fecha_inicio) < hoyISO();
-    const revisar = (ev.campos_a_revisar || []).length;
+    // En la tarjeta solo avisa si hay dudas en lo crítico: día, hora y comuna.
+    const revisar = (ev.campos_a_revisar || []).some((c) => CRITICOS.includes(c));
     const rango = ev.fecha_fin && ev.fecha_fin !== ev.fecha_inicio ? ' →' : '';
     return `<button class="pase cat-${esc(ev.categoria || 'otro')}${pasado ? ' pasado' : ''}" data-id="${esc(ev.id)}" aria-label="${esc(ev.nombre)}, ${esc(fechaCorta(ev.fecha_inicio))}">
       <span class="top"><span class="cat"><svg class="ph" aria-hidden="true"><use href="#${icono(ev.categoria)}"/></svg>${esc(ev.categoria || 'evento')}</span>
