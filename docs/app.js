@@ -399,11 +399,15 @@
     for (const k of ['nombre', 'fecha_inicio', 'fecha_fin', 'horario', 'lugar', 'comuna', 'organizador', 'descripcion', 'fuente_url', 'categoria']) {
       f.elements[k].value = ev[k] || '';
     }
+    // Evento de un solo día: "Hasta" toma la misma fecha de inicio.
+    const unDia = !ev.fecha_fin || ev.fecha_fin === ev.fecha_inicio;
+    if (unDia) f.elements.fecha_fin.value = ev.fecha_inicio || '';
+    f.elements.fecha_inicio.dataset.previa = ev.fecha_inicio || '';
     $('#c-gratis').checked = ev.precio === 'gratis';
     $('#c-precio').value = ev.precio === 'gratis' ? '' : (ev.precio || '');
     $('#c-precio').disabled = ev.precio === 'gratis';
     $$('input[name=publico]', f).forEach((c) => { c.checked = (ev.publico || []).includes(c.value); });
-    const revisar = ev.campos_a_revisar || [];
+    const revisar = (ev.campos_a_revisar || []).filter((c) => !(c === 'fecha_fin' && unDia));
     $$('[data-campo]', f).forEach((el) => el.classList.toggle('revisar', revisar.includes(el.dataset.campo)));
     const aviso = $('#ficha-aviso');
     if (st.aviso) { aviso.hidden = false; aviso.textContent = st.aviso; st.aviso = ''; }
@@ -430,6 +434,12 @@
   function prepararFicha() {
     const f = $('#form-ficha');
     f.addEventListener('input', (e) => { e.target.closest('[data-campo]')?.classList.remove('revisar'); });
+    // Si "Hasta" seguía igual a la fecha de inicio (o queda antes), se mueve junto con ella.
+    $('#c-fecha_inicio').addEventListener('change', (e) => {
+      const ini = e.target.value, fin = $('#c-fecha_fin');
+      if (!fin.value || fin.value === e.target.dataset.previa || fin.value < ini) fin.value = ini;
+      e.target.dataset.previa = ini;
+    });
     $('#c-gratis').addEventListener('change', (e) => { $('#c-precio').disabled = e.target.checked; if (e.target.checked) $('#c-precio').value = ''; });
     f.addEventListener('submit', async (e) => {
       e.preventDefault();
