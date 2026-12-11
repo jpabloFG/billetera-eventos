@@ -187,6 +187,9 @@
     console.error(e);
     if (e.message === 'NECESITA_SESION' || e.code === 401) {
       mostrarBanner('Inicia sesión con Google para ver y guardar tus eventos.', 'Iniciar sesión', () => navegar('#/ajustes'));
+      // Fuera de la billetera el aviso no se ve: se va directo a Ajustes.
+      if ((location.hash || '#/') !== '#/') { snack('Tu sesión de Google venció. Inicia sesión y vuelve a intentarlo.'); navegar('#/ajustes', true); }
+      return true;
     } else if (e.code === 403) {
       mostrarBanner('Esta cuenta Google no tiene acceso. Revisa OWNER_EMAIL en el script.');
     } else {
@@ -482,7 +485,7 @@
       if (e.message !== 'NECESITA_SESION' && e.code !== 401) {
         st.aviso = 'No se pudo leer automáticamente' + (e.message ? ' (' + e.message + ')' : '') + '. Completa la ficha a mano.';
         abrirFicha({ miniatura: await miniatura(file).catch(() => ''), fuente_url: extra.url || '', campos_a_revisar: [] });
-      } else navegar('#/nuevo', true);
+      }
     }
   }
 
@@ -496,13 +499,13 @@
         st.pendienteUrl = url;
         navegar('#/nuevo', true);
         $('#in-url').value = url;
-        mostrarBanner(r.motivo, 'Subir captura', () => $('#in-imagen-2').click());
+        const av = $('#nuevo-aviso'); av.textContent = r.motivo + ' Pega o sube una captura del evento.'; av.hidden = false;
         return;
       }
       if (r.es_evento === false) st.aviso = 'No parece una página de evento. Completa lo que falte o descártalo.';
       st.previa = null;
       abrirFicha(r);
-    } catch (e) { manejarError(e); navegar('#/nuevo', true); }
+    } catch (e) { if (!manejarError(e)) navegar('#/nuevo', true); }
   }
 
   async function revisarCompartido() {
@@ -613,7 +616,7 @@
       case '#/leyendo': mostrar('leyendo'); break;
       case '#/ficha': if (!st.borrador) { navegar('#/', true); return; } mostrar('ficha'); break;
       case '#/ajustes': mostrar('ajustes'); pintarAjustes(); break;
-      case '#/compartido': mostrar('leyendo'); history.replaceState(null, '', '#/'); history.pushState(null, '', '#/leyendo'); revisarCompartido().catch((e) => { manejarError(e); navegar('#/nuevo', true); }); break;
+      case '#/compartido': mostrar('leyendo'); history.replaceState(null, '', '#/'); history.pushState(null, '', '#/leyendo'); revisarCompartido().catch((e) => { if (!manejarError(e)) navegar('#/nuevo', true); }); break;
       default: mostrar('wallet'); pintarLista();
     }
   }
@@ -631,7 +634,7 @@
   /* ---------------- Arranque ---------------- */
   function init() {
     prepararFiltros(); prepararFicha(); prepararAjustes();
-    $('#btn-nuevo').addEventListener('click', () => navegar('#/nuevo'));
+    $('#btn-nuevo').addEventListener('click', () => { $('#nuevo-aviso').hidden = true; navegar('#/nuevo'); });
     $('#btn-ajustes').addEventListener('click', () => navegar('#/ajustes'));
     $$('[data-back]').forEach((b) => b.addEventListener('click', volver));
     $('#lista').addEventListener('click', (e) => { const p = e.target.closest('.pase'); if (p) navegar('#/evento/' + encodeURIComponent(p.dataset.id)); });
