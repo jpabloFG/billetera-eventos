@@ -86,20 +86,53 @@
       st.token = resp.credential;
       st.tokenExp = payload.exp * 1000;
       st.email = payload.email;
-      sessionStorage.setItem('ev.tok', JSON.stringify({ t: st.token, e: st.tokenExp, m: st.email }));
+      guardarSesion();
+      programarRenovacion();
+      const habiaEspera = esperandoToken.length > 0;
       esperandoToken.forEach((f) => f.resolve(st.token));
       esperandoToken = [];
       pintarCuenta();
       ocultarBanner();
-      if (!st.cargado) cargarEventos();
+      // Si alguien esperaba el token, esa llamada sigue sola; si no (botón de Google), se cargan los eventos.
+      if (!st.cargado && !habiaEspera) cargarEventos();
     } catch (e) { console.error(e); }
   }
 
-  // Recupera la sesión de la pestaña si sigue vigente.
-  try { const s = JSON.parse(sessionStorage.getItem('ev.tok')); if (s && s.e > Date.now() + 60000) { st.token = s.t; st.tokenExp = s.e; st.email = s.m; } } catch { /* sin sesión */ }
+  // La sesión de Google (un token que dura ~1 hora) se guarda en este dispositivo para que sobreviva
+  // al cerrar la app, y se renueva sola antes de vencer y al volver a abrir la app, sin pedir nada
+  // mientras sigas conectado a Google en este navegador.
+  const SESION = 'ev.tok';
+  function guardarSesion() { localStorage.setItem(SESION, JSON.stringify({ t: st.token, e: st.tokenExp, m: st.email })); }
+  function borrarSesion(todo = false) {
+    st.token = null; st.tokenExp = 0;
+    if (todo) { st.email = ''; localStorage.removeItem(SESION); }
+    else localStorage.setItem(SESION, JSON.stringify({ t: null, e: 0, m: st.email }));
+    sessionStorage.removeItem(SESION);
+  }
+  try {
+    const s = JSON.parse(localStorage.getItem(SESION) || sessionStorage.getItem(SESION));
+    if (s) { st.email = s.m || ''; if (s.t && s.e > Date.now() + 60000) { st.token = s.t; st.tokenExp = s.e; } }
+  } catch { /* sin sesión */ }
 
-  async function obtenerToken() {
-    if (st.token && st.tokenExp > Date.now() + 60000) return st.token;
+  let renovarT = null, renovando = null;
+  function programarRenovacion() {
+    clearTimeout(renovarT);
+    if (st.tokenExp) renovarT = setTimeout(renovarSilencioso, Math.max(st.tokenExp - Date.now() - 5 * 60000, 1000));
+  }
+  // Solo si ya iniciaste sesión antes en este dispositivo y la app está a la vista.
+  function renovarSilencioso() {
+    if (demo() || !st.config.clientId || !st.email || document.hidden) return null;
+    renovando = renovando || obtenerToken(true).catch(() => null).finally(() => { renovando = null; });
+    return renovando;
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) return;
+    if (!st.tokenExp || st.tokenExp - Date.now() < 10 * 60000) renovarSilencioso(); else programarRenovacion();
+  });
+  programarRenovacion();
+
+  async function obtenerToken(forzar = false) {
+    if (!forzar && st.token && st.tokenExp > Date.now() + 60000) return st.token;
     await cargarGSI();
     return new Promise((resolve, reject) => {
       esperandoToken.push({ resolve, reject });
@@ -120,25 +153,31 @@
     }
     if (st.config.secret && !body.idToken) body.secret = st.config.secret;
     if (!body.idToken && !body.secret) throw new Error('NECESITA_SESION');
-    let res;
-    try {
-      res = await fetch(st.config.scriptUrl, {
-        method: 'POST', redirect: 'follow',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify(body),
-        signal: AbortSignal.timeout(action.startsWith('extract') ? 90000 : 45000),
-      });
-    } catch (e) {
-      if (e.name === 'TimeoutError') throw new Error('el script tardó demasiado en responder; revisa Ejecuciones en Apps Script');
-      throw new Error('Sin conexión con el script. Revisa tu internet o la URL en Ajustes.');
-    }
-    let data;
-    try { data = await res.json(); } catch { throw new Error('El script no respondió como se esperaba. ¿Está desplegado con acceso "Cualquier persona"?'); }
-    if (!data.ok) {
-      if (data.code === 401) { st.token = null; sessionStorage.removeItem('ev.tok'); }
+    for (let intento = 0; ; intento++) {
+      let res;
+      try {
+        res = await fetch(st.config.scriptUrl, {
+          method: 'POST', redirect: 'follow',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(body),
+          signal: AbortSignal.timeout(action.startsWith('extract') ? 90000 : 45000),
+        });
+      } catch (e) {
+        if (e.name === 'TimeoutError') throw new Error('el script tardó demasiado en responder; revisa Ejecuciones en Apps Script');
+        throw new Error('Sin conexión con el script. Revisa tu internet o la URL en Ajustes.');
+      }
+      let data;
+      try { data = await res.json(); } catch { throw new Error('El script no respondió como se esperaba. ¿Está desplegado con acceso "Cualquier persona"?'); }
+      if (data.ok) return data.data;
+      if (data.code === 401) {
+        borrarSesion();
+        // El token venció o no sirvió: se renueva una vez en silencio y se reintenta la misma acción.
+        if (intento === 0 && body.idToken) {
+          try { body.idToken = await obtenerToken(true); continue; } catch { /* se pide iniciar sesión */ }
+        }
+      }
       const err = new Error(data.error || 'Error del script'); err.code = data.code; throw err;
     }
-    return data.data;
   }
 
   /* ---------------- Modo demostración (sin script) ---------------- */
@@ -781,7 +820,7 @@
       const cambioCliente = clientId !== st.config.clientId;
       st.config = { scriptUrl, clientId, secret: $('#a-secret').value };
       guardarJSON(LS.config, st.config);
-      if (cambioCliente) { gsiListo = null; st.token = null; sessionStorage.removeItem('ev.tok'); }
+      if (cambioCliente) { gsiListo = null; borrarSesion(true); }
       st.cargado = false;
       estado('Guardado.');
       pintarAjustes();
@@ -796,7 +835,7 @@
     });
     $('#btn-pasar').addEventListener('click', mostrarConfigQR);
     $('#btn-salir').addEventListener('click', () => {
-      st.token = null; st.email = ''; sessionStorage.removeItem('ev.tok');
+      borrarSesion(true); clearTimeout(renovarT);
       if (window.google?.accounts?.id) google.accounts.id.disableAutoSelect();
       pintarCuenta(); estado('Sesión cerrada en este teléfono.');
     });
@@ -868,7 +907,7 @@
   }
   function pintarCuenta() {
     const el = $('#a-cuenta'); if (!el) return;
-    el.textContent = demo() ? 'Modo demostración: aún no conectas tu script.' : (st.email ? 'Sesión iniciada como ' + st.email : 'Sin sesión iniciada.');
+    el.textContent = demo() ? 'Modo demostración: aún no conectas tu script.' : (st.token ? 'Sesión iniciada como ' + st.email : st.email ? 'La sesión de ' + st.email + ' se renueva sola al usar la app.' : 'Sin sesión iniciada.');
   }
 
   /* ---------------- Navegación ---------------- */
