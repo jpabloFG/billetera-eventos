@@ -396,6 +396,19 @@ function extraerDeUrl_(p) {
     throw new HttpError_('Link inválido', 400);
   }
   const bloqueados = /(^|\.)(instagram\.com|facebook\.com|fb\.me|tiktok\.com|threads\.net|x\.com|twitter\.com)$/;
+  const sinLectura = { necesitaCaptura: true, motivo: 'Este sitio no deja leer la publicación. Comparte o sube una captura.', fuente_url: url };
+
+  // Instagram: la página normal pide iniciar sesión, pero la versión "embed" de un post
+  // suele traer el texto del post y su imagen. Si no resulta, se pide una captura.
+  const ig = /(^|\.)instagram\.com$/.test(host) && url.match(/instagram\.com\/(?:[^/?#]+\/)?(p|reel|reels|tv)\/([A-Za-z0-9_-]+)/i);
+  if (ig) {
+    const post = instagramEmbed_(ig[2]);
+    if (!post) return sinLectura;
+    const ficha = extraerDeImagen_({ base64: post.base64, mime: post.mime, url: url,
+      texto: [post.texto, p.texto].filter(String).join('\n') });
+    if (ficha.es_evento === false) return sinLectura;
+    return ficha;
+  }
 
   let res;
   try {
@@ -439,9 +452,39 @@ function extraerDeUrl_(p) {
     } catch (e) { /* sin imagen */ }
   }
   const ficha = gemini_(parts);
+  // En redes sociales, "no es evento" suele significar que solo llegó la pantalla de inicio de sesión.
+  if (bloqueados.test(host) && ficha.es_evento === false) return sinLectura;
   ficha.fuente_url = url;
   ficha.miniatura = meta.imagen || '';
   return ficha;
+}
+
+// Lee la versión embebida de un post de Instagram: devuelve { texto, base64, mime } o null.
+function instagramEmbed_(codigo) {
+  try {
+    const res = UrlFetchApp.fetch('https://www.instagram.com/p/' + codigo + '/embed/captioned/', {
+      muteHttpExceptions: true, followRedirects: true,
+      headers: { 'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/120 Safari/537.36',
+        'Accept-Language': 'es-CL,es;q=0.9' }
+    });
+    if (res.getResponseCode() !== 200) return null;
+    const html = res.getContentText().slice(0, 800000);
+    const cap = html.match(/<div class="Caption"[^>]*>([\s\S]*?)<div class="CaptionComments"/i) ||
+      html.match(/<div class="Caption"[^>]*>([\s\S]*?)<\/div>/i);
+    const texto = cap ? decodificar_(cap[1].replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, ' ')).replace(/[ \t]+/g, ' ').trim() : '';
+    const im = html.match(/<img[^>]+class="[^"]*EmbeddedMediaImage[^"]*"[^>]+src="([^"]+)"/i) ||
+      html.match(/<img[^>]+src="([^"]+)"[^>]+class="[^"]*EmbeddedMediaImage/i);
+    if (!im) return null;
+    const src = decodificar_(im[1]);
+    if (!/^https:\/\//i.test(src)) return null;
+    const img = UrlFetchApp.fetch(src, { muteHttpExceptions: true });
+    const blob = img.getBlob();
+    const mime = (blob.getContentType() || '').split(';')[0];
+    if (img.getResponseCode() !== 200 || !/^image\/(jpeg|png|webp)$/.test(mime) || blob.getBytes().length > 6 * 1024 * 1024) return null;
+    return { texto: texto.slice(0, 3000), base64: Utilities.base64Encode(blob.getBytes()), mime: mime };
+  } catch (e) {
+    return null;
+  }
 }
 
 function metadatos_(html) {
