@@ -20,6 +20,7 @@
     eventos: leerJSON(LS.eventos, []),
     token: null, tokenExp: 0, email: '',
     borrador: null,
+    pendientes: [],   // capturas que Gemini está leyendo en segundo plano
     filtros: { q: '', cuando: 'proximos', gratis: false, pagado: false, publico: '', categoria: '', comuna: '' },
   };
   const demo = () => !st.config.scriptUrl;
@@ -279,6 +280,8 @@
       return pa * ((a.fecha_inicio || '9999').localeCompare(b.fecha_inicio || '9999'));
     });
     const cont = $('#lista');
+    const pend = st.pendientes.length ? `<h2 class="grupo">Leyendo</h2><div class="pila">${st.pendientes.map(tarjetaPendiente).join('')}</div>` : '';
+    if (!lista.length && pend) { cont.innerHTML = pend; return; }
     if (!lista.length) {
       const sinNada = !st.eventos.length;
       cont.innerHTML = `<div class="vacio"><div class="ilu" aria-hidden="true"></div>
@@ -297,7 +300,7 @@
       agregar('Sin fecha', lista.filter((e) => !e.fecha_inicio));
       agregar('Pasados', lista.filter((e) => e.fecha_inicio && (e.fecha_fin || e.fecha_inicio) < hoy));
     }
-    cont.innerHTML = grupos.map((g) => { colorear(g.evs); return `<h2 class="grupo">${g.titulo}</h2><div class="pila">${g.evs.map(tarjeta).join('')}</div>`; }).join('');
+    cont.innerHTML = pend + grupos.map((g) => { colorear(g.evs); return `<h2 class="grupo">${g.titulo}</h2><div class="pila">${g.evs.map(tarjeta).join('')}</div>`; }).join('');
   }
 
   // Colores por tarjeta, ordenados por tono. Cada tarjeta parte de un color fijo según su id
@@ -338,6 +341,28 @@
         <span class="lugar">${esc(ev.lugar || '')}</span>
         ${precioTxt(ev.precio) ? `<span class="precio">${esc(precioTxt(ev.precio))}</span>` : ''}</span>
     </button>`;
+  }
+
+  // Tarjeta provisoria mientras Gemini lee una captura (o si la lectura falló).
+  function tarjetaPendiente(p) {
+    const txt = { leyendo: 'Leyendo la imagen…', error: 'No se pudo leer · toca para completar', 'no-evento': 'No parece un evento · toca para revisar' }[p.estado];
+    return `<button class="pase pendiente ${p.estado}" data-pid="${esc(p.pid)}" aria-label="${esc(txt)}">
+      <span class="top"><span class="cat">${p.estado === 'leyendo' ? '<span class="mini-spinner" aria-hidden="true"></span>' : '<svg aria-hidden="true"><use href="#i-alerta"/></svg>'}<span class="cat-txt">${esc(txt)}</span></span></span>
+      <span class="nombre">${p.estado === 'leyendo' ? 'Nuevo evento' : esc(p.ficha?.nombre || 'Evento sin leer')}</span>
+      <span class="avatar foto" aria-hidden="true">${imgSegura(p.mini) ? `<img src="${esc(p.mini)}" alt="">` : ''}</span>
+      <span class="pie"><span class="lugar">${p.estado === 'leyendo' ? 'Puedes seguir usando la app' : esc(p.error || '')}</span></span>
+    </button>`;
+  }
+
+  function abrirPendiente(pid) {
+    const p = st.pendientes.find((x) => x.pid === pid);
+    if (!p) return;
+    if (p.estado === 'leyendo') { snack('Todavía se está leyendo la imagen…'); return; }
+    st.pendientes = st.pendientes.filter((x) => x !== p);
+    st.previa = p.previa || null;
+    st.aviso = p.estado === 'no-evento' ? 'Gemini no reconoce un evento en esta imagen. Completa lo que falte o descártalo.'
+      : 'No se pudo leer automáticamente' + (p.error ? ' (' + p.error + ')' : '') + '. Completa la ficha a mano.';
+    abrirFicha(p.ficha || { miniatura: p.mini, fuente_url: p.extra.url || '', campos_a_revisar: [] });
   }
 
   /* ---------------- Detalle ---------------- */
@@ -620,26 +645,40 @@
   }
 
   /* ---------------- Entradas: imagen, link, compartir ---------------- */
+  // La imagen se lee en segundo plano: se vuelve de inmediato a la billetera con una tarjeta
+  // "Leyendo…", y cuando Gemini termina el evento se guarda solo (marcado si hay dudas en lo crítico).
   async function procesarImagen(file, extra = {}) {
     if (!file || !file.type.startsWith('image/')) { snack('Eso no parece una imagen'); return; }
-    navegar('#/leyendo', true);
-    $('#leyendo-txt').textContent = 'Leyendo la imagen…';
+    const p = { pid: 'p' + Date.now() + Math.random().toString(36).slice(2, 6), estado: 'leyendo', extra, mini: '' };
+    try { p.mini = await miniatura(file); } catch { /* sin miniatura */ }
+    st.pendientes.unshift(p);
+    history.replaceState(null, '', '#/');
+    navegar('#/', true);
+    pintarLista();
     try {
       const grande = await reducir(file, 1280, 0.8);
-      const mini = await miniatura(file);
-      st.previa = grande.dataUrl;
+      p.previa = grande.dataUrl;
       const ficha = await api('extractImage', { base64: grande.base64, mime: 'image/jpeg', texto: extra.texto || '', url: extra.url || '' });
-      ficha.miniatura = mini;
-      if (ficha.es_evento === false) st.aviso = 'Gemini no reconoce un evento en esta imagen. Completa lo que falte o descártalo.';
-      abrirFicha(ficha);
-    } catch (e) {
-      manejarError(e);
-      // Si falló la lectura, igual se puede completar a mano con la imagen.
-      if (e.message !== 'NECESITA_SESION' && e.code !== 401) {
-        st.aviso = 'No se pudo leer automáticamente' + (e.message ? ' (' + e.message + ')' : '') + '. Completa la ficha a mano.';
-        abrirFicha({ miniatura: await miniatura(file).catch(() => ''), fuente_url: extra.url || '', campos_a_revisar: [] });
+      ficha.miniatura = p.mini;
+      if (ficha.es_evento === false || !ficha.nombre) {
+        Object.assign(p, { estado: 'no-evento', ficha });
+      } else {
+        const unDia = !ficha.fecha_fin || ficha.fecha_fin === ficha.fecha_inicio;
+        const ev = { ...ficha, fecha_fin: unDia ? (ficha.fecha_inicio || '') : ficha.fecha_fin, estado: 'guardado',
+          campos_a_revisar: (ficha.campos_a_revisar || []).filter((c) => !(c === 'fecha_fin' && unDia)) };
+        delete ev.es_evento;
+        const guardado = await api('save', { evento: ev });
+        reemplazar(guardado);
+        st.pendientes = st.pendientes.filter((x) => x !== p);
+        const dudas = (guardado.campos_a_revisar || []).some((c) => CRITICOS.includes(c));
+        snack(`“${guardado.nombre}” quedó en tu billetera${dudas ? '. Revisa el día, la hora o la comuna.' : '.'}`);
       }
+    } catch (e) {
+      const sesion = e.message === 'NECESITA_SESION' || e.code === 401;
+      Object.assign(p, { estado: 'error', error: sesion ? 'Tu sesión de Google venció' : (e.message || '') });
+      if (sesion) manejarError(e);
     }
+    if (location.hash === '#/' || location.hash === '') pintarLista();
   }
 
   async function procesarUrl(url, texto = '') {
@@ -800,7 +839,12 @@
     $('#btn-nuevo').addEventListener('click', () => { $('#nuevo-aviso').hidden = true; navegar('#/nuevo'); });
     $('#btn-ajustes').addEventListener('click', () => navegar('#/ajustes'));
     $$('[data-back]').forEach((b) => b.addEventListener('click', volver));
-    $('#lista').addEventListener('click', (e) => { const p = e.target.closest('.pase'); if (p) navegar('#/evento/' + encodeURIComponent(p.dataset.id)); });
+    $('#lista').addEventListener('click', (e) => {
+      const p = e.target.closest('.pase');
+      if (!p) return;
+      if (p.dataset.pid) abrirPendiente(p.dataset.pid);
+      else navegar('#/evento/' + encodeURIComponent(p.dataset.id));
+    });
     $('#btn-editar').addEventListener('click', () => st.actual && abrirFicha(st.actual, true));
     $('#btn-compartir').addEventListener('click', () => st.actual && abrirCompartir(st.actual));
     $('#c-whatsapp').addEventListener('click', () => $('#dlg-compartir').close());
@@ -814,6 +858,7 @@
     const alElegir = (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) procesarImagen(f, { url: st.pendienteUrl || '' }); st.pendienteUrl = ''; ocultarBanner(); };
     $('#in-imagen').addEventListener('change', alElegir);
     $('#in-imagen-2').addEventListener('change', alElegir);
+    $('#in-camara').addEventListener('change', alElegir);
     $('#form-link').addEventListener('submit', (e) => { e.preventDefault(); const u = $('#in-url').value.trim(); if (u) procesarUrl(u); });
     $('#btn-pegar').addEventListener('click', async () => {
       // Primero busca una imagen (captura) en el portapapeles; si no hay, un link.
