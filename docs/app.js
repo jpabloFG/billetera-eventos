@@ -346,25 +346,30 @@
     if (!ev) { navegar('#/'); return; }
     st.actual = ev;
     const mapsQ = [ev.lugar, ev.comuna, 'Santiago, Chile'].filter(Boolean).join(', ');
-    const fuente = urlSegura(ev.fuente_url);
-    const revisar = (ev.campos_a_revisar || []);
+    const fuente = urlSegura(ev.fuente_url) || linkOrganizador(ev.organizador);
+    const buscar = 'https://www.google.com/search?q=' + encodeURIComponent(
+      [ev.nombre, ev.organizador, ev.lugar, ev.comuna, ev.fecha_inicio ? fechaCorta(ev.fecha_inicio) : ''].filter(Boolean).join(' '));
+    const revisar = (ev.campos_a_revisar || []).filter((c) => CRITICOS.includes(c));
     $('#detalle').innerHTML = `
       <article class="pase-grande cat-${esc(ev.categoria || 'otro')}"${estiloColor(ev)}>
         <div class="encabezado"><span class="avatar" aria-hidden="true"><svg class="ph"><use href="#${icono(ev.categoria)}"/></svg></span>
-          <span class="label-m">${esc(cap(ev.categoria || 'evento'))}${ev.organizador ? ' · ' + esc(ev.organizador) : ''}</span></div>
+          <span class="label-m">${esc([cap(ev.categoria || 'evento'), ev.comuna].filter(Boolean).join(' · '))}</span></div>
         <h2 class="nombre">${esc(ev.nombre)}</h2>
         <div class="datos">
           <div class="dato full"><span class="k">Fecha</span><span class="v">${esc(cap(fechaLarga(ev)))}</span></div>
           <div class="dato"><span class="k">Horario</span><span class="v">${esc(ev.horario || 'Por confirmar')}</span></div>
           ${precioTxt(ev.precio) ? `<div class="dato"><span class="k">Precio</span><span class="v">${esc(precioTxt(ev.precio))}</span></div>` : ''}
           <div class="dato full"><span class="k">Lugar</span><span class="v">${esc([ev.lugar, ev.comuna].filter(Boolean).join(', ') || 'Por confirmar')}</span></div>
+          ${ev.organizador ? `<div class="dato full"><span class="k">Organiza</span><span class="v">${esc(ev.organizador)}</span></div>` : ''}
           ${(ev.publico || []).length ? `<div class="dato full"><span class="k">Público</span><span class="v">${esc(ev.publico.map(cap).join(', '))}</span></div>` : ''}
         </div>
         ${ev.descripcion ? `<div class="sep"></div><p class="desc">${esc(ev.descripcion)}</p>` : ''}
       </article>
       ${revisar.length ? `<div class="banner warn"><svg aria-hidden="true"><use href="#i-alerta"/></svg><span>Hay datos por confirmar: ${esc(revisar.join(', ').replace(/_/g, ' '))}.</span><button class="btn text" id="d-revisar">Revisar</button></div>` : ''}
       <div class="acciones">
-        <a class="accion" ${fuente ? `href="${esc(fuente)}" target="_blank" rel="noopener noreferrer"` : 'aria-disabled="true"'}><svg aria-hidden="true"><use href="#i-abrir"/></svg>Ver fuente</a>
+        ${fuente
+          ? `<a class="accion" href="${esc(fuente)}" target="_blank" rel="noopener noreferrer"><svg aria-hidden="true"><use href="#i-abrir"/></svg>Ver fuente</a>`
+          : `<a class="accion" href="${esc(buscar)}" target="_blank" rel="noopener noreferrer"><svg aria-hidden="true"><use href="#i-buscar"/></svg>Buscar fuente</a>`}
         <a class="accion" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapsQ)}" target="_blank" rel="noopener noreferrer"><svg aria-hidden="true"><use href="#i-pin"/></svg>Abrir en Maps</a>
         <a class="accion" ${ev.fecha_inicio ? `href="${esc(linkCalendar(ev))}" target="_blank" rel="noopener noreferrer"` : 'aria-disabled="true"'}><svg aria-hidden="true"><use href="#i-calendario"/></svg>Agregar a Calendar</a>
       </div>
@@ -394,6 +399,16 @@
     $('#d-avisar').addEventListener('change', guardarAviso);
     $$('input[name=antic]').forEach((r) => r.addEventListener('change', guardarAviso));
     $('#d-revisar')?.addEventListener('click', () => abrirFicha(ev, true));
+  }
+
+  // Lleva al organizador si se reconoce como @cuenta de Instagram o como sitio web.
+  function linkOrganizador(o) {
+    o = String(o || '').trim();
+    const arroba = o.match(/(?:^|\s)@([A-Za-z0-9._]{2,30})\b/);
+    if (arroba) return 'https://www.instagram.com/' + arroba[1].replace(/\.$/, '') + '/';
+    const web = o.match(/\b((?:https?:\/\/)?(?:[a-z0-9-]+\.)+[a-z]{2,}(?:\/[^\s]*)?)/i);
+    if (web) return urlSegura(/^https?:\/\//i.test(web[1]) ? web[1].replace(/^http:/i, 'https:') : 'https://' + web[1]);
+    return '';
   }
 
   function linkCalendar(ev) {

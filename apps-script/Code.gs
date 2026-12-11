@@ -281,7 +281,7 @@ function esquema_() {
         'un monto en pesos chilenos sin puntos (ej. 15000); o vacío si no se menciona' },
       publico: { type: 'ARRAY', items: { type: 'STRING', enum: PUBLICOS } },
       categoria: { type: 'STRING', enum: CATEGORIAS },
-      organizador: s,
+      organizador: { type: 'STRING', description: 'quien organiza o publica, tal como aparece: @cuenta de redes, sitio web o nombre (prefiere la @cuenta o la web si se ven); no repitas el lugar; vacío si no aparece' },
       descripcion: { type: 'STRING', description: 'resumen de una o dos frases' },
       campos_a_revisar: { type: 'ARRAY', items: { type: 'STRING' },
         description: 'campos inciertos, inferidos o ausentes' }
@@ -353,7 +353,7 @@ function gemini_(parts) {
 
 function normalizar_(f) {
   const revisar = new Set((f.campos_a_revisar || []).map(String));
-  ['nombre', 'fecha_inicio', 'horario', 'lugar', 'comuna', 'precio', 'categoria'].forEach(c => {
+  ['nombre', 'fecha_inicio', 'horario', 'lugar', 'comuna', 'categoria'].forEach(c => {
     if (!f[c] || (Array.isArray(f[c]) && !f[c].length)) revisar.add(c);
   });
   ['fecha_inicio', 'fecha_fin'].forEach(c => {
