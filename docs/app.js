@@ -320,18 +320,21 @@
   }
   const estiloColor = (ev) => (colores[ev.id] ? ` style="--bg: ${colores[ev.id]}"` : '');
 
+  // Para la primera fila de la tarjeta: solo la hora de inicio ("19:00–22:00" → "19:00").
+  const horaInicio = (h) => String(h || '').split(/\s*[–—-]\s*|\s+a\s+/)[0].trim();
+
   function tarjeta(ev) {
     const pasado = ev.fecha_inicio && (ev.fecha_fin || ev.fecha_inicio) < hoyISO();
     // En la tarjeta solo avisa si hay dudas en lo crítico: día, hora y comuna.
     const revisar = (ev.campos_a_revisar || []).some((c) => CRITICOS.includes(c));
     return `<button class="pase cat-${esc(ev.categoria || 'otro')}${pasado ? ' pasado' : ''}"${estiloColor(ev)} data-id="${esc(ev.id)}" aria-label="${esc(ev.nombre)}, ${esc(fechaCorta(ev.fecha_inicio))}">
-      <span class="top"><span class="cat"><svg class="ph" aria-hidden="true"><use href="#${icono(ev.categoria)}"/></svg>${esc(ev.categoria || 'evento')}</span>
-        ${revisar ? '<span class="revisar"><svg aria-hidden="true"><use href="#i-alerta"/></svg>Revisar</span>' : ''}
-        <span class="fecha">${esc(fechaCorta(ev.fecha_inicio))}</span></span>
+      <span class="top"><span class="cat"><svg class="ph" aria-hidden="true"><use href="#${icono(ev.categoria)}"/></svg><span class="cat-txt">${esc([ev.categoria || 'evento', ev.comuna].filter(Boolean).join(' · '))}</span></span>
+        ${revisar ? '<span class="revisar" title="Revisar día, hora o comuna" aria-label="Revisar"><svg aria-hidden="true"><use href="#i-alerta"/></svg></span>' : ''}
+        <span class="fecha">${esc([fechaCorta(ev.fecha_inicio), horaInicio(ev.horario)].filter(Boolean).join(' · '))}</span></span>
       <span class="nombre">${esc(ev.nombre)}</span>
       <span class="avatar" aria-hidden="true"><svg class="ph"><use href="#${icono(ev.categoria)}"/></svg></span>
       <span class="pie">${ev.avisar ? '<svg class="bell" aria-label="Con aviso" role="img"><use href="#i-campana"/></svg>' : ''}
-        <span class="lugar">${esc([ev.horario, ev.lugar, ev.comuna].filter(Boolean).join(' · '))}</span>
+        <span class="lugar">${esc(ev.lugar || '')}</span>
         <span class="precio">${esc(precioTxt(ev.precio))}</span></span>
     </button>`;
   }
