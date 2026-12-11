@@ -465,7 +465,7 @@
     navegar('#/leyendo', true);
     $('#leyendo-txt').textContent = 'Leyendo la imagen…';
     try {
-      const grande = await reducir(file, 1600, 0.85);
+      const grande = await reducir(file, 1280, 0.8);
       const mini = await miniatura(file);
       st.previa = grande.dataUrl;
       const ficha = await api('extractImage', { base64: grande.base64, mime: 'image/jpeg', texto: extra.texto || '', url: extra.url || '' });

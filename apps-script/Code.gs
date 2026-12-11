@@ -14,6 +14,7 @@
  *  CLIENT_ID        ID de cliente OAuth de tipo "Aplicación web" (obligatorio para iniciar sesión con Google)
  *  GEMINI_API_KEY   clave de Google AI Studio (obligatorio para leer afiches)
  *  GEMINI_MODEL     opcional, por defecto "gemini-flash-latest"
+ *  GEMINI_THINKING  opcional, por defecto "minimal" (más rápido)
  *  SHARED_SECRET    opcional, solo respaldo si el inicio de sesión con Google no funciona
  *  SHEET_ID / FOLDER_ID  los crea el script solo la primera vez (función configurar)
  */
@@ -305,20 +306,29 @@ function gemini_(parts) {
   const key = props.getProperty('GEMINI_API_KEY');
   if (!key) throw new HttpError_('Falta GEMINI_API_KEY en las propiedades del script', 500);
   const model = props.getProperty('GEMINI_MODEL') || 'gemini-flash-latest';
+  // Leer un afiche no necesita "pensar": el razonamiento mínimo es lo que más acelera la respuesta.
+  // GEMINI_THINKING (opcional): minimal, low, medium o high. Por defecto minimal.
+  const nivel = props.getProperty('GEMINI_THINKING') || 'minimal';
   const body = {
     systemInstruction: { parts: [{ text: instrucciones_() }] },
     contents: [{ role: 'user', parts: parts }],
     generationConfig: {
-      temperature: 0.1,
       responseMimeType: 'application/json',
-      responseSchema: esquema_()
+      responseSchema: esquema_(),
+      thinkingConfig: { thinkingLevel: nivel }
     }
   };
-  const res = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' +
+  const llamar = () => UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' +
     encodeURIComponent(model) + ':generateContent', {
       method: 'post', contentType: 'application/json', payload: JSON.stringify(body),
       headers: { 'x-goog-api-key': key }, muteHttpExceptions: true
     });
+  let res = llamar();
+  // Modelos antiguos no conocen thinkingLevel: se reintenta una vez sin esa opción.
+  if (res.getResponseCode() === 400 && /thinking/i.test(res.getContentText())) {
+    delete body.generationConfig.thinkingConfig;
+    res = llamar();
+  }
   const code = res.getResponseCode();
   if (code === 429) throw new HttpError_('Se alcanzó el límite gratuito de Gemini por ahora. Intenta más tarde o completa la ficha a mano.', 429);
   if (code !== 200) {
