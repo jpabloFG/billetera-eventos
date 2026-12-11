@@ -628,9 +628,32 @@
     $('#in-imagen-2').addEventListener('change', alElegir);
     $('#form-link').addEventListener('submit', (e) => { e.preventDefault(); const u = $('#in-url').value.trim(); if (u) procesarUrl(u); });
     $('#btn-pegar').addEventListener('click', async () => {
-      try { const t = await navigator.clipboard.readText(); const u = (t.match(/https?:\/\/[^\s]+/) || [])[0]; if (u) $('#in-url').value = u; else snack('No hay un link en el portapapeles'); }
-      catch { snack('Mantén presionado el campo y elige Pegar'); }
+      // Primero busca una imagen (captura) en el portapapeles; si no hay, un link.
+      try {
+        if (navigator.clipboard.read) {
+          for (const item of await navigator.clipboard.read()) {
+            const tipo = item.types.find((t) => t.startsWith('image/'));
+            if (tipo) { const b = await item.getType(tipo); procesarImagen(new File([b], 'captura.' + tipo.split('/')[1], { type: tipo })); return; }
+          }
+        }
+      } catch { /* sin permiso para leer imágenes: se intenta con texto */ }
+      try { const t = await navigator.clipboard.readText(); const u = (t.match(/https?:\/\/[^\s]+/) || [])[0]; if (u) $('#in-url').value = u; else snack('No hay un link ni una captura en el portapapeles'); }
+      catch { snack('Usa Cmd+V o Ctrl+V para pegar'); }
     });
+    // Pegar una captura (Cmd+V / Ctrl+V) o soltar una imagen en "Nuevo evento".
+    const imagenDe = (lista) => [...(lista || [])].map((x) => (x.getAsFile ? (x.kind === 'file' ? x.getAsFile() : null) : x)).find((f) => f && f.type.startsWith('image/'));
+    document.addEventListener('paste', (e) => {
+      if (location.hash !== '#/nuevo') return;
+      const f = imagenDe(e.clipboardData && e.clipboardData.items);
+      if (f) { e.preventDefault(); procesarImagen(f); return; }
+      if (e.target === $('#in-url')) return;
+      const u = ((e.clipboardData && e.clipboardData.getData('text')) || '').match(/https?:\/\/[^\s]+/);
+      if (u) { e.preventDefault(); $('#in-url').value = u[0]; }
+    });
+    const zona = $('#v-nuevo');
+    ['dragenter', 'dragover'].forEach((t) => zona.addEventListener(t, (e) => { if ([...e.dataTransfer.types].includes('Files')) { e.preventDefault(); zona.classList.add('soltando'); } }));
+    ['dragleave', 'drop'].forEach((t) => zona.addEventListener(t, () => zona.classList.remove('soltando')));
+    zona.addEventListener('drop', (e) => { const f = imagenDe(e.dataTransfer.files); if (f) { e.preventDefault(); procesarImagen(f); } });
     $('#btn-manual').addEventListener('click', () => { st.previa = null; abrirFicha({ campos_a_revisar: [] }); });
     window.addEventListener('popstate', render);
 
