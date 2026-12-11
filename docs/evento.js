@@ -46,8 +46,22 @@
 
   // El link trae los datos en base64url: "z" + lista comprimida, "a" + lista sin comprimir,
   // o (links antiguos) un objeto JSON con claves cortas. Todo se valida y se escapa.
+  // Link corto: la clave se consulta al script (solo devuelve los datos públicos de ese evento).
+  async function consultarClave(clave) {
+    const cfg = await (await fetch('publico.json', { cache: 'no-store' })).json();
+    if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(cfg.script || '')) throw new Error('config');
+    const res = await fetch(cfg.script, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: 'verCompartido', payload: { clave } }), redirect: 'follow' });
+    const r = await res.json();
+    if (!r.ok) throw new Error(r.error || 'no disponible');
+    const d = r.data;
+    return { n: d.nombre, fi: d.fecha_inicio, ff: d.fecha_fin, h: d.horario, l: d.lugar, c: d.comuna, p: d.precio, k: d.categoria,
+      o: d.organizador, d: d.descripcion, pu: d.publico, u: d.fuente_url, col: d.color };
+  }
+
   async function decodificar() {
     const h = location.hash.slice(1);
+    if (/^[A-Za-z0-9]{10}$/.test(h)) return consultarClave(h);
     if (h[0] === 'z' || h[0] === 'a') {
       let bytes = bytesDe(h.slice(1));
       if (h[0] === 'z') {
@@ -77,9 +91,10 @@
   }
 
   async function pintar() {
+    $('#evento').innerHTML = '<p class="body-m muted">Cargando el evento…</p>';
     const ev = await leer();
     if (!ev) {
-      $('#evento').innerHTML = '<div class="banner warn"><span>Este link no trae un evento válido. Pide que te lo compartan de nuevo.</span></div>';
+      $('#evento').innerHTML = '<div class="banner warn"><span>Este link ya no está disponible o no trae un evento válido. Pide que te lo compartan de nuevo.</span></div>';
       return;
     }
     document.title = ev.nombre + ' · Evento compartido';

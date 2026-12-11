@@ -416,6 +416,16 @@
   // GitHub Pages nunca los recibe, y la página e.html no usa tu sesión, el script ni la hoja.
   const b64url = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   async function linkCompartir(ev) {
+    const base = new URL('e.html', location.href.split('#')[0]).href + '#';
+    // Con tu script: link corto (una clave al azar). Sin script o si falla: link comprimido.
+    if (!demo()) {
+      try {
+        const r = await api('share', { id: ev.id, color: colores[ev.id] || '' });
+        if (/^[A-Za-z0-9]{10}$/.test(r.clave || '')) return base + r.clave;
+      } catch (e) {
+        if (e.message === 'NECESITA_SESION' || e.code === 401) throw e;
+      }
+    }
     const desc = String(ev.descripcion || '');
     const a = [ev.nombre || '', ev.fecha_inicio || '', ev.fecha_fin && ev.fecha_fin !== ev.fecha_inicio ? ev.fecha_fin : '',
       ev.horario || '', ev.lugar || '', ev.comuna || '', ev.precio || '', Math.max(0, CATEGORIAS.indexOf(ev.categoria)),
@@ -429,7 +439,7 @@
       const zip = new Blob([json]).stream().pipeThrough(new CompressionStream('deflate-raw'));
       datos = 'z' + b64url(new Uint8Array(await new Response(zip).arrayBuffer()));
     } catch { datos = 'a' + b64url(json); }
-    return new URL('e.html', location.href.split('#')[0]).href + '#' + datos;
+    return base + datos;
   }
 
   // Dibuja la tarjeta del evento como imagen PNG (para mandarla por WhatsApp o descargarla).
@@ -482,7 +492,10 @@
   }
 
   async function abrirCompartir(ev) {
-    const url = await linkCompartir(ev);
+    let url;
+    snack('Preparando el link…');
+    try { url = await linkCompartir(ev); } catch (e) { manejarError(e); return; }
+    $('#snackbar').hidden = true;
     const dia = ev.fecha_inicio ? parseISO(ev.fecha_inicio).toLocaleDateString('es-CL', { weekday: 'short', day: 'numeric', month: 'short' }).replace(/\./g, '') : '';
     const cuando = [dia, horaInicio(ev.horario)].filter(Boolean).join(', ');
     const texto = [ev.nombre, [cuando, ev.comuna].filter(Boolean).join(' · ')].filter(Boolean).join('\n');

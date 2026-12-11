@@ -88,6 +88,8 @@ function doGet() {
 function doPost(e) {
   try {
     const req = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+    // Única acción pública: ver un evento que compartiste con un link corto (sin sesión).
+    if (req.action === 'verCompartido') return json_({ ok: true, data: verCompartido_(req.payload || {}) });
     const user = autenticar_(req);
     const action = req.action;
     const p = req.payload || {};
@@ -99,6 +101,7 @@ function doPost(e) {
       case 'extractUrl': data = extraerDeUrl_(p); break;
       case 'save': data = guardar_(p); break;
       case 'delete': data = borrar_(p); break;
+      case 'share': data = compartir_(p); break;
       default: throw new HttpError_('Acción desconocida', 400);
     }
     return json_({ ok: true, data: data });
@@ -163,6 +166,70 @@ function secretosIguales_(a, b) {
   let r = 0;
   for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i);
   return r === 0;
+}
+
+/* ------------------------------------------------------------------ */
+/* Links cortos para compartir                                         */
+/* ------------------------------------------------------------------ */
+// La pestaña "compartidos" guarda solo qué evento compartiste y con qué clave.
+// Quien abre el link ve los datos públicos del evento tal como están hoy.
+// Para desactivar un link: escribe "no" en la columna "activo" o archiva el evento.
+const COMPARTIDOS = ['clave', 'evento_id', 'color', 'creado', 'activo'];
+const CAMPOS_PUBLICOS = ['nombre', 'fecha_inicio', 'fecha_fin', 'horario', 'lugar', 'comuna', 'precio',
+  'categoria', 'organizador', 'descripcion', 'publico', 'fuente_url'];
+
+function hojaCompartidos_() {
+  const ss = hoja_().getParent();
+  let sh = ss.getSheetByName('compartidos');
+  if (!sh) {
+    sh = ss.insertSheet('compartidos');
+    sh.getRange(1, 1, 1, COMPARTIDOS.length).setValues([COMPARTIDOS]).setFontWeight('bold');
+    sh.setFrozenRows(1);
+    sh.getRange(1, 1, sh.getMaxRows(), COMPARTIDOS.length).setNumberFormat('@');
+  }
+  return sh;
+}
+
+function compartidos_(sh) {
+  const n = sh.getLastRow() - 1;
+  return n > 0 ? sh.getRange(2, 1, n, COMPARTIDOS.length).getDisplayValues() : [];
+}
+
+function compartir_(p) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const id = String(p.id || '');
+    if (!filas_().some(o => o.id === id && o.estado !== 'archivado')) throw new HttpError_('No existe', 404);
+    const color = /^#[0-9A-Fa-f]{6}$/.test(p.color || '') ? p.color : '';
+    const sh = hojaCompartidos_();
+    const filas = compartidos_(sh);
+    const i = filas.findIndex(r => r[1] === id && r[4] !== 'no');
+    if (i >= 0) {
+      if (color && filas[i][2] !== color) sh.getRange(i + 2, 3).setValue(color);
+      return { clave: filas[i][0] };
+    }
+    // 10 caracteres al azar (unas 10^17 combinaciones): no se puede adivinar.
+    const clave = Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,
+      Utilities.getUuid() + Utilities.getUuid())).replace(/[^A-Za-z0-9]/g, '').slice(0, 10);
+    sh.appendRow([clave, id, color, Utilities.formatDate(new Date(), TZ, "yyyy-MM-dd'T'HH:mm:ss"), 'sí']);
+    return { clave: clave };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function verCompartido_(p) {
+  const clave = String(p.clave || '');
+  const noDisponible = new HttpError_('Este link ya no está disponible', 404);
+  if (!/^[A-Za-z0-9]{10}$/.test(clave)) throw noDisponible;
+  const r = compartidos_(hojaCompartidos_()).find(x => x[0] === clave && x[4] !== 'no');
+  if (!r) throw noDisponible;
+  const ev = filas_().find(o => o.id === r[1] && o.estado !== 'archivado');
+  if (!ev) throw noDisponible;
+  const o = aObjeto_(ev), out = { color: r[2] };
+  CAMPOS_PUBLICOS.forEach(c => { out[c] = o[c]; });
+  return out;
 }
 
 /* ------------------------------------------------------------------ */
