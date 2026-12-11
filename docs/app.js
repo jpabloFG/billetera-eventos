@@ -416,6 +416,8 @@
     const img = $('#ficha-img');
     const src = st.previa || imgSegura(ev.miniatura);
     img.hidden = !src; if (src) img.src = src;
+    // Al descartar una lectura se vuelve a la billetera, no a la pantalla "Leyendo…".
+    if (location.hash === '#/leyendo') history.replaceState(null, '', '#/');
     navegar('#/ficha');
   }
 
