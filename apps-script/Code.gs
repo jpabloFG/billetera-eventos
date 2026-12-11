@@ -329,7 +329,14 @@ function gemini_(parts) {
     delete body.generationConfig.thinkingConfig;
     res = llamar();
   }
+  // Gemini a veces responde "saturado" (503/500) o "demasiadas solicitudes" (429) por unos segundos:
+  // se reintenta hasta dos veces con espera creciente antes de rendirse.
+  for (let intento = 1; intento <= 2 && [429, 500, 503].indexOf(res.getResponseCode()) >= 0; intento++) {
+    Utilities.sleep(2000 * intento);
+    res = llamar();
+  }
   const code = res.getResponseCode();
+  if (code === 503 || code === 500) throw new HttpError_('Gemini está saturado en este momento. Intenta de nuevo en un minuto.', 503);
   if (code === 429) throw new HttpError_('Se alcanzó el límite gratuito de Gemini por ahora. Intenta más tarde o completa la ficha a mano.', 429);
   if (code !== 200) {
     console.error('Gemini ' + code + ': ' + res.getContentText().slice(0, 500));
@@ -399,6 +406,14 @@ function extraerDeUrl_(p) {
     });
   } catch (e) {
     return { necesitaCaptura: true, motivo: 'No se pudo abrir el link', fuente_url: url };
+  }
+  // Si el link es directamente una imagen (por ejemplo, la foto de un post copiada del navegador),
+  // se lee igual que una captura.
+  const tipo = String(res.getHeaders()['Content-Type'] || res.getHeaders()['content-type'] || '').split(';')[0].toLowerCase();
+  if (res.getResponseCode() === 200 && /^image\/(jpeg|png|webp)$/.test(tipo)) {
+    const bytes = res.getContent();
+    if (bytes.length > 6 * 1024 * 1024) throw new HttpError_('Imagen demasiado grande', 413);
+    return extraerDeImagen_({ base64: Utilities.base64Encode(bytes), mime: tipo, texto: p.texto || '', url: url });
   }
   const html = res.getResponseCode() === 200 ? res.getContentText().slice(0, 800000) : '';
   const meta = metadatos_(html);
