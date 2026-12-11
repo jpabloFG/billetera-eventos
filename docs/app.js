@@ -45,7 +45,8 @@
     return ev.fecha_fin && ev.fecha_fin !== ev.fecha_inicio ? `${f(ev.fecha_inicio)} al ${f(ev.fecha_fin)}` : f(ev.fecha_inicio);
   }
   // Precio: monto solo si la fuente lo indica, 'Gratis' si lo dice; si no, 'Por confirmar'.
-  const precioTxt = (p) => p === 'gratis' ? 'Gratis' : (/^\d+$/.test(String(p || '')) ? '$' + Number(p).toLocaleString('es-CL') : 'Por confirmar');
+  // Sin precio conocido no se muestra nada; "Gratis" solo si la fuente lo dice.
+  const precioTxt = (p) => p === 'gratis' ? 'Gratis' : (/^\d+$/.test(String(p || '')) ? '$' + Number(p).toLocaleString('es-CL') : '');
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const urlSegura = (u) => /^https:\/\//i.test(u || '') ? u : '';
   const imgSegura = (u) => /^(data:image\/(jpeg|png|webp);base64,|https:\/\/)/i.test(u || '') ? u : '';
@@ -335,7 +336,7 @@
       <span class="avatar" aria-hidden="true"><svg class="ph"><use href="#${icono(ev.categoria)}"/></svg></span>
       <span class="pie">${ev.avisar ? '<svg class="bell" aria-label="Con aviso" role="img"><use href="#i-campana"/></svg>' : ''}
         <span class="lugar">${esc(ev.lugar || '')}</span>
-        <span class="precio">${esc(precioTxt(ev.precio))}</span></span>
+        ${precioTxt(ev.precio) ? `<span class="precio">${esc(precioTxt(ev.precio))}</span>` : ''}</span>
     </button>`;
   }
 
@@ -355,7 +356,7 @@
         <div class="datos">
           <div class="dato full"><span class="k">Fecha</span><span class="v">${esc(cap(fechaLarga(ev)))}</span></div>
           <div class="dato"><span class="k">Horario</span><span class="v">${esc(ev.horario || 'Por confirmar')}</span></div>
-          <div class="dato"><span class="k">Precio</span><span class="v">${esc(precioTxt(ev.precio) || 'Por confirmar')}</span></div>
+          ${precioTxt(ev.precio) ? `<div class="dato"><span class="k">Precio</span><span class="v">${esc(precioTxt(ev.precio))}</span></div>` : ''}
           <div class="dato full"><span class="k">Lugar</span><span class="v">${esc([ev.lugar, ev.comuna].filter(Boolean).join(', ') || 'Por confirmar')}</span></div>
           ${(ev.publico || []).length ? `<div class="dato full"><span class="k">Público</span><span class="v">${esc(ev.publico.map(cap).join(', '))}</span></div>` : ''}
         </div>
@@ -514,6 +515,16 @@
   }
 
   async function procesarUrl(url, texto = '') {
+    // Instagram no deja leer posts ni historias sin sesión: se pide la captura de una vez.
+    if (/^https?:\/\/([^/?#]+\.)?(instagram\.com|instagr\.am)([/?#]|$)/i.test(url)) {
+      st.pendienteUrl = url;
+      navegar('#/nuevo', true);
+      $('#in-url').value = url;
+      const av = $('#nuevo-aviso');
+      av.textContent = 'Instagram no deja leer publicaciones ni historias desde un link. Pega (Cmd+V) o sube una captura del evento.';
+      av.hidden = false;
+      return;
+    }
     navegar('#/leyendo', true);
     $('#leyendo-txt').textContent = 'Leyendo el link…';
     try {

@@ -277,7 +277,8 @@ function esquema_() {
       fecha_fin: { type: 'STRING', description: 'YYYY-MM-DD o vacío' },
       horario: { type: 'STRING', description: 'ej. 20:00 o 19:00–22:00' },
       lugar: s, comuna: { type: 'STRING', description: 'comuna de la Región Metropolitana o vacío' },
-      precio: { type: 'STRING', description: '"gratis", un monto en pesos chilenos sin puntos (ej. 15000), o vacío' },
+      precio: { type: 'STRING', description: '"gratis" solo si la fuente lo dice explícitamente (gratis, gratuito, entrada liberada); ' +
+        'un monto en pesos chilenos sin puntos (ej. 15000); o vacío si no se menciona' },
       publico: { type: 'ARRAY', items: { type: 'STRING', enum: PUBLICOS } },
       categoria: { type: 'STRING', enum: CATEGORIAS },
       organizador: s,
