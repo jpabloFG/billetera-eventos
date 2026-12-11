@@ -206,3 +206,14 @@ details input { width: 100%; min-height: 56px; padding: 14px 16px; border-radius
 .topbar .agregar svg { width: 20px; height: 20px; stroke-width: 2.2; }
 .pase .cat-txt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pase .revisar { flex: none; padding: 2px 6px; }
+
+/* Compartir: hoja inferior y página pública */
+dialog.sheet { border: 0; padding: 24px 16px calc(16px + env(safe-area-inset-bottom)); width: 100%; max-width: 600px; margin: auto auto 0; border-radius: 28px 28px 0 0; background: var(--surface-c-low); color: var(--on-surface); box-shadow: var(--shadow-3); }
+dialog.sheet::backdrop { background: rgb(0 0 0 / .32); }
+dialog.sheet h2 { margin: 0 8px 4px; }
+dialog.sheet > p { margin: 0 8px 12px; }
+dialog.sheet .btn.text { display: flex; margin: 8px auto 0; }
+.opcion-c { display: flex; align-items: center; gap: 16px; width: 100%; min-height: 56px; padding: 0 16px; border: 0; border-radius: 16px; background: none; color: var(--on-surface); font: 500 15px/20px var(--font); text-decoration: none; cursor: pointer; text-align: left; }
+.opcion-c:hover, .opcion-c:focus-visible { background: color-mix(in srgb, var(--on-surface) 8%, transparent); }
+.opcion-c svg { color: var(--primary); }
+.compartido .nota { margin: 0 4px; }

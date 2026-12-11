@@ -411,6 +411,35 @@
     return '';
   }
 
+  /* ---------------- Compartir ---------------- */
+  // El link lleva solo los datos públicos del evento, codificados después del "#":
+  // GitHub Pages nunca los recibe, y la página e.html no usa tu sesión, el script ni la hoja.
+  function linkCompartir(ev) {
+    const o = { n: ev.nombre, fi: ev.fecha_inicio, ff: ev.fecha_fin && ev.fecha_fin !== ev.fecha_inicio ? ev.fecha_fin : '',
+      h: ev.horario, l: ev.lugar, c: ev.comuna, p: ev.precio, k: ev.categoria, o: ev.organizador,
+      d: ev.descripcion, pu: ev.publico || [], u: urlSegura(ev.fuente_url), col: colores[ev.id] || '' };
+    Object.keys(o).forEach((k) => { if (!o[k] || (Array.isArray(o[k]) && !o[k].length)) delete o[k]; });
+    const bytes = new TextEncoder().encode(JSON.stringify(o));
+    const b64 = btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    return new URL('e.html', location.href.split('#')[0]).href + '#' + b64;
+  }
+
+  function abrirCompartir(ev) {
+    const url = linkCompartir(ev);
+    const lineas = [ev.nombre, [cap(fechaLarga(ev)), ev.horario].filter(Boolean).join(', '),
+      [ev.lugar, ev.comuna].filter(Boolean).join(', ')].filter(Boolean);
+    const texto = lineas.join('\n');
+    $('#c-whatsapp').href = 'https://wa.me/?text=' + encodeURIComponent(texto + '\n' + url);
+    $('#c-mas').hidden = !navigator.share;
+    $('#c-copiar').onclick = async () => {
+      try { await navigator.clipboard.writeText(url); snack('Link copiado'); }
+      catch { prompt('Copia este link:', url); }
+      $('#dlg-compartir').close();
+    };
+    $('#c-mas').onclick = () => { $('#dlg-compartir').close(); navigator.share({ title: ev.nombre, text: texto, url }).catch(() => {}); };
+    $('#dlg-compartir').showModal();
+  }
+
   function linkCalendar(ev) {
     const d = ev.fecha_inicio.replace(/-/g, '');
     const m = (ev.horario || '').match(/(\d{1,2})[:.h](\d{2})?/);
@@ -689,6 +718,10 @@
     $$('[data-back]').forEach((b) => b.addEventListener('click', volver));
     $('#lista').addEventListener('click', (e) => { const p = e.target.closest('.pase'); if (p) navegar('#/evento/' + encodeURIComponent(p.dataset.id)); });
     $('#btn-editar').addEventListener('click', () => st.actual && abrirFicha(st.actual, true));
+    $('#btn-compartir').addEventListener('click', () => st.actual && abrirCompartir(st.actual));
+    $('#c-whatsapp').addEventListener('click', () => $('#dlg-compartir').close());
+    $('#c-cerrar').addEventListener('click', () => $('#dlg-compartir').close());
+    $('#dlg-compartir').addEventListener('click', (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); });
     $('#btn-archivar').addEventListener('click', async () => {
       if (!st.actual || !confirm('¿Archivar este evento? Se quita de la billetera y se borra su recordatorio.')) return;
       try { await api('delete', { id: st.actual.id }); st.eventos = st.eventos.filter((e) => e.id !== st.actual.id); if (!demo()) guardarJSON(LS.eventos, st.eventos); snack('Evento archivado'); navegar('#/', true); }
