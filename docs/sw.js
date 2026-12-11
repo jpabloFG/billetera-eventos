@@ -1,5 +1,5 @@
 /* Service worker: guarda la app para uso sin conexión y recibe lo compartido desde Android. */
-const VERSION = 'v1.0.1';
+const VERSION = 'v1.0.2';
 const SHELL = 'shell-' + VERSION;
 const INBOX = 'share-inbox';
 const ARCHIVOS = ['./', './index.html', './styles.css', './app.js', './manifest.webmanifest',

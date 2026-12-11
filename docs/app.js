@@ -462,7 +462,7 @@
       manejarError(e);
       // Si falló la lectura, igual se puede completar a mano con la imagen.
       if (e.message !== 'NECESITA_SESION' && e.code !== 401) {
-        st.aviso = 'No se pudo leer automáticamente. Completa la ficha a mano.';
+        st.aviso = 'No se pudo leer automáticamente' + (e.message ? ' (' + e.message + ')' : '') + '. Completa la ficha a mano.';
         abrirFicha({ miniatura: await miniatura(file).catch(() => ''), fuente_url: extra.url || '', campos_a_revisar: [] });
       } else navegar('#/nuevo', true);
     }
