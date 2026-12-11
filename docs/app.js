@@ -123,8 +123,12 @@
         method: 'POST', redirect: 'follow',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify(body),
+        signal: AbortSignal.timeout(action.startsWith('extract') ? 90000 : 45000),
       });
-    } catch (e) { throw new Error('Sin conexión con el script. Revisa tu internet o la URL en Ajustes.'); }
+    } catch (e) {
+      if (e.name === 'TimeoutError') throw new Error('el script tardó demasiado en responder; revisa Ejecuciones en Apps Script');
+      throw new Error('Sin conexión con el script. Revisa tu internet o la URL en Ajustes.');
+    }
     let data;
     try { data = await res.json(); } catch { throw new Error('El script no respondió como se esperaba. ¿Está desplegado con acceso "Cualquier persona"?'); }
     if (!data.ok) {
