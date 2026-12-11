@@ -289,13 +289,13 @@
         <p class="body-m">${sinNada ? 'Comparte un evento desde Instagram o Chrome, o toca Agregar.' : 'Prueba con otros filtros o con “Todos”.'}</p></div>`;
       return;
     }
-    // Grupos al estilo Wallet: Esta semana / Más adelante / Sin fecha / Pasados
+    // Grupos al estilo Wallet: Próximos 7 días / Más adelante / Sin fecha / Pasados
     const grupos = [];
     const agregar = (titulo, evs) => evs.length && grupos.push({ titulo, evs });
     if (st.filtros.cuando === 'pasados') agregar('Pasados', lista);
     else {
-      const enSemana = (e) => e.fecha_inicio && e.fecha_inicio <= sumarDias(hoy, 6);
-      agregar('Esta semana', lista.filter((e) => enSemana(e) && (e.fecha_fin || e.fecha_inicio) >= hoy));
+      const en7dias = (e) => e.fecha_inicio && e.fecha_inicio <= sumarDias(hoy, 6);
+      agregar('Próximos 7 días', lista.filter((e) => en7dias(e) && (e.fecha_fin || e.fecha_inicio) >= hoy));
       agregar('Más adelante', lista.filter((e) => e.fecha_inicio && e.fecha_inicio > sumarDias(hoy, 6)));
       agregar('Sin fecha', lista.filter((e) => !e.fecha_inicio));
       agregar('Pasados', lista.filter((e) => e.fecha_inicio && (e.fecha_fin || e.fecha_inicio) < hoy));
