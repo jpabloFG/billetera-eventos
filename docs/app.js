@@ -296,15 +296,36 @@
       agregar('Sin fecha', lista.filter((e) => !e.fecha_inicio));
       agregar('Pasados', lista.filter((e) => e.fecha_inicio && (e.fecha_fin || e.fecha_inicio) < hoy));
     }
-    cont.innerHTML = grupos.map((g) => `<h2 class="grupo">${g.titulo}</h2><div class="pila">${g.evs.map(tarjeta).join('')}</div>`).join('');
+    cont.innerHTML = grupos.map((g) => { colorear(g.evs); return `<h2 class="grupo">${g.titulo}</h2><div class="pila">${g.evs.map(tarjeta).join('')}</div>`; }).join('');
   }
+
+  // Colores por tarjeta, ordenados por tono. Cada tarjeta parte de un color fijo según su id
+  // y se corre si queda muy cerca del color de las dos anteriores en la pila.
+  const PALETA = ['#C2255C', '#9C2F6E', '#862E9C', '#5F3DC4', '#3B5BDB', '#1864AB', '#0B7A75', '#2B8A3E', '#A85A00', '#D9480F', '#343A40'];
+  const colores = {};
+  const hashId = (s) => [...String(s)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
+  const distancia = (i, j) => { const d = Math.abs(i - j); return Math.min(d, PALETA.length - d); };
+  function colorear(evs) {
+    const usados = [];
+    evs.forEach((ev) => {
+      let i = hashId(ev.id || ev.nombre) % PALETA.length;
+      for (let k = 0; k < PALETA.length; k++) {
+        const c = (i + k) % PALETA.length;
+        const p1 = usados[usados.length - 1], p2 = usados[usados.length - 2];
+        if ((p1 === undefined || distancia(c, p1) >= 3) && (p2 === undefined || distancia(c, p2) >= 2)) { i = c; break; }
+      }
+      usados.push(i);
+      colores[ev.id] = PALETA[i];
+    });
+  }
+  const estiloColor = (ev) => (colores[ev.id] ? ` style="--bg: ${colores[ev.id]}"` : '');
 
   function tarjeta(ev) {
     const pasado = ev.fecha_inicio && (ev.fecha_fin || ev.fecha_inicio) < hoyISO();
     // En la tarjeta solo avisa si hay dudas en lo crítico: día, hora y comuna.
     const revisar = (ev.campos_a_revisar || []).some((c) => CRITICOS.includes(c));
     const rango = ev.fecha_fin && ev.fecha_fin !== ev.fecha_inicio ? ' →' : '';
-    return `<button class="pase cat-${esc(ev.categoria || 'otro')}${pasado ? ' pasado' : ''}" data-id="${esc(ev.id)}" aria-label="${esc(ev.nombre)}, ${esc(fechaCorta(ev.fecha_inicio))}">
+    return `<button class="pase cat-${esc(ev.categoria || 'otro')}${pasado ? ' pasado' : ''}"${estiloColor(ev)} data-id="${esc(ev.id)}" aria-label="${esc(ev.nombre)}, ${esc(fechaCorta(ev.fecha_inicio))}">
       <span class="top"><span class="cat"><svg class="ph" aria-hidden="true"><use href="#${icono(ev.categoria)}"/></svg>${esc(ev.categoria || 'evento')}</span>
         ${revisar ? '<span class="revisar"><svg aria-hidden="true"><use href="#i-alerta"/></svg>Revisar</span>' : ''}
         <span class="fecha">${esc(fechaCorta(ev.fecha_inicio))}${rango}</span></span>
@@ -325,7 +346,7 @@
     const fuente = urlSegura(ev.fuente_url);
     const revisar = (ev.campos_a_revisar || []);
     $('#detalle').innerHTML = `
-      <article class="pase-grande cat-${esc(ev.categoria || 'otro')}">
+      <article class="pase-grande cat-${esc(ev.categoria || 'otro')}"${estiloColor(ev)}>
         <div class="encabezado"><span class="avatar" aria-hidden="true"><svg class="ph"><use href="#${icono(ev.categoria)}"/></svg></span>
           <span class="label-m">${esc(cap(ev.categoria || 'evento'))}${ev.organizador ? ' · ' + esc(ev.organizador) : ''}</span></div>
         <h2 class="nombre">${esc(ev.nombre)}</h2>

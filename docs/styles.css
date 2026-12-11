@@ -125,7 +125,6 @@ svg.ph { fill: currentColor; stroke: none; }
 .pase .avatar { position: absolute; right: 20px; top: 56px; }
 /* En la pila solo la última tarjeta queda entera: ahí se muestra el avatar grande. */
 .pase:not(:last-child) .avatar { display: none; }
-.pase:last-child .cat svg { display: none; }
 .pase .bell { width: 16px; height: 16px; flex: none; }
 .pase .revisar { display: inline-flex; align-items: center; gap: 4px; background: var(--warn-container); color: var(--on-warn-container); border-radius: 10px; padding: 2px 8px; font-size: 11px; font-weight: 500; }
 .pase .revisar svg { width: 14px; height: 14px; }
