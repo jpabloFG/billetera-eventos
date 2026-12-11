@@ -261,7 +261,9 @@
   }
 
   /* ---------------- Pintar billetera ---------------- */
-  const ICONO_CAT = { 'música': 'i-musica', 'teatro': 'i-estrella', 'exposición': 'i-imagen', 'cine': 'i-ticket', 'taller': 'i-editar', 'charla': 'i-personas', 'infantil': 'i-personas', 'feria': 'i-pin' };
+  // Ícono por categoría (Phosphor Icons, duotone). Se usa como avatar en vez de la captura.
+  const ICONO_CAT = { 'música': 'ph-music-notes', 'teatro': 'ph-mask-happy', 'exposición': 'ph-palette', 'cine': 'ph-film-slate', 'danza': 'ph-person-arms-spread', 'feria': 'ph-storefront', 'gastronomía': 'ph-fork-knife', 'deporte': 'ph-person-simple-run', 'taller': 'ph-paint-brush', 'charla': 'ph-microphone-stage', 'infantil': 'ph-balloon', 'fiesta': 'ph-confetti', 'otro': 'ph-ticket' };
+  const icono = (c) => ICONO_CAT[c] || 'ph-ticket';
 
   function pintarLista() {
     actualizarComunas();
@@ -294,15 +296,14 @@
 
   function tarjeta(ev) {
     const pasado = ev.fecha_inicio && (ev.fecha_fin || ev.fecha_inicio) < hoyISO();
-    const mini = imgSegura(ev.miniatura);
     const revisar = (ev.campos_a_revisar || []).length;
     const rango = ev.fecha_fin && ev.fecha_fin !== ev.fecha_inicio ? ' →' : '';
     return `<button class="pase cat-${esc(ev.categoria || 'otro')}${pasado ? ' pasado' : ''}" data-id="${esc(ev.id)}" aria-label="${esc(ev.nombre)}, ${esc(fechaCorta(ev.fecha_inicio))}">
-      <span class="top"><span class="cat"><svg aria-hidden="true"><use href="#${ICONO_CAT[ev.categoria] || 'i-ticket'}"/></svg>${esc(ev.categoria || 'evento')}</span>
+      <span class="top"><span class="cat"><svg class="ph" aria-hidden="true"><use href="#${icono(ev.categoria)}"/></svg>${esc(ev.categoria || 'evento')}</span>
         ${revisar ? '<span class="revisar"><svg aria-hidden="true"><use href="#i-alerta"/></svg>Revisar</span>' : ''}
         <span class="fecha">${esc(fechaCorta(ev.fecha_inicio))}${rango}</span></span>
       <span class="nombre">${esc(ev.nombre)}</span>
-      ${mini ? `<img class="mini" src="${esc(mini)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}
+      <span class="avatar" aria-hidden="true"><svg class="ph"><use href="#${icono(ev.categoria)}"/></svg></span>
       <span class="pie">${ev.avisar ? '<svg class="bell" aria-label="Con aviso" role="img"><use href="#i-campana"/></svg>' : ''}
         <span class="lugar">${esc([ev.horario, ev.lugar, ev.comuna].filter(Boolean).join(' · '))}</span>
         <span class="precio">${esc(precioTxt(ev.precio))}</span></span>
@@ -316,12 +317,11 @@
     st.actual = ev;
     const mapsQ = [ev.lugar, ev.comuna, 'Santiago, Chile'].filter(Boolean).join(', ');
     const fuente = urlSegura(ev.fuente_url);
-    const hero = imgSegura(ev.miniatura);
     const revisar = (ev.campos_a_revisar || []);
     $('#detalle').innerHTML = `
       <article class="pase-grande cat-${esc(ev.categoria || 'otro')}">
-        ${hero ? `<img class="hero" src="${esc(hero)}" alt="" referrerpolicy="no-referrer">` : ''}
-        <span class="label-m">${esc(cap(ev.categoria || 'evento'))}${ev.organizador ? ' · ' + esc(ev.organizador) : ''}</span>
+        <div class="encabezado"><span class="avatar" aria-hidden="true"><svg class="ph"><use href="#${icono(ev.categoria)}"/></svg></span>
+          <span class="label-m">${esc(cap(ev.categoria || 'evento'))}${ev.organizador ? ' · ' + esc(ev.organizador) : ''}</span></div>
         <h2 class="nombre">${esc(ev.nombre)}</h2>
         <div class="datos">
           <div class="dato full"><span class="k">Fecha</span><span class="v">${esc(cap(fechaLarga(ev)))}</span></div>
