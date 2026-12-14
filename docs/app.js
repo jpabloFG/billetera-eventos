@@ -344,16 +344,19 @@
     }
     // Grupos al estilo Wallet: Próximos 7 días / Más adelante / Sin fecha / Pasados
     const grupos = [];
-    const agregar = (titulo, evs) => evs.length && grupos.push({ titulo, evs });
+    const agregar = (titulo, evs, clase = '') => evs.length && grupos.push({ titulo, evs, clase });
     if (st.filtros.cuando === 'pasados') agregar('Pasados', lista);
     else {
+      // "Hoy" va primero y destacado: eventos de hoy y los de varios días que están en curso.
+      const esHoy = (e) => e.fecha_inicio && e.fecha_inicio <= hoy && (e.fecha_fin || e.fecha_inicio) >= hoy;
+      agregar('Hoy', lista.filter(esHoy), 'hoy');
       const en7dias = (e) => e.fecha_inicio && e.fecha_inicio <= sumarDias(hoy, 6);
-      agregar('Próximos 7 días', lista.filter((e) => en7dias(e) && (e.fecha_fin || e.fecha_inicio) >= hoy));
+      agregar('Próximos 7 días', lista.filter((e) => en7dias(e) && !esHoy(e) && (e.fecha_fin || e.fecha_inicio) >= hoy));
       agregar('Más adelante', lista.filter((e) => e.fecha_inicio && e.fecha_inicio > sumarDias(hoy, 6)));
       agregar('Sin fecha', lista.filter((e) => !e.fecha_inicio));
       agregar('Pasados', lista.filter((e) => e.fecha_inicio && (e.fecha_fin || e.fecha_inicio) < hoy));
     }
-    cont.innerHTML = pend + grupos.map((g) => { colorear(g.evs); return `<h2 class="grupo">${g.titulo}</h2><div class="pila">${g.evs.map(tarjeta).join('')}</div>`; }).join('');
+    cont.innerHTML = pend + grupos.map((g) => { colorear(g.evs); return `<h2 class="grupo ${g.clase}">${g.titulo}</h2><div class="pila ${g.clase}">${g.evs.map(tarjeta).join('')}</div>`; }).join('');
   }
 
   // Colores por tarjeta, ordenados por tono. Cada tarjeta parte de un color fijo según su id
