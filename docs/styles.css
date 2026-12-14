@@ -106,7 +106,11 @@ hr { border: 0; border-top: 1px solid var(--outline-variant); margin: 4px 0; wid
 .pase { --bg: var(--c-otro); position: relative; display: block; width: 100%; text-align: left; border: 0; cursor: pointer;
   height: 196px; border-radius: 20px; padding: 18px 20px; color: #fff; background: var(--bg);
   box-shadow: 0 -1px 0 rgb(255 255 255 / .12) inset, var(--shadow); overflow: hidden; display: flex; flex-direction: column; justify-content: flex-start;
-  transition: transform .18s ease; }
+  transition: transform .18s ease, box-shadow .18s ease; }
+/* En el computador la tarjeta se levanta un poco al pasar el mouse. */
+@media (hover: hover) and (pointer: fine) {
+  .pase:hover { transform: translateY(-6px); box-shadow: 0 -1px 0 rgb(255 255 255 / .12) inset, var(--shadow-3); }
+}
 .pase + .pase { margin-top: -116px; }
 .pase:last-child { margin-bottom: 0; }
 .pase:active { transform: translateY(-4px); }
