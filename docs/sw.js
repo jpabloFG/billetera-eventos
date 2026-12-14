@@ -1,12 +1,12 @@
 /* Service worker: guarda la app para uso sin conexión y recibe lo compartido desde Android. */
-const VERSION = 'v1.0.32';
+const VERSION = 'v1.0.33';
 const SHELL = 'shell-' + VERSION;
 const INBOX = 'share-inbox';
 const ARCHIVOS = ['./', './index.html', './styles.css', './app.js', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png'];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(SHELL).then((c) => c.addAll(ARCHIVOS)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(SHELL).then((c) => c.addAll(ARCHIVOS.map((u) => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
@@ -26,8 +26,10 @@ self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;
 
   // App: primero red (para tener siempre la última versión), si no hay conexión, caché.
+  // 'no-cache' evita la caché HTTP del navegador (GitHub Pages la deja 10 minutos): siempre se
+  // pregunta al servidor si hay algo nuevo, y si no cambió responde sin volver a bajar el archivo.
   e.respondWith(
-    fetch(e.request).then((res) => {
+    fetch(e.request, { cache: 'no-cache' }).then((res) => {
       if (res.ok) caches.open(SHELL).then((c) => c.put(e.request, res.clone()));
       return res;
     }).catch(() => caches.match(e.request).then((r) => r || caches.match('./index.html')))

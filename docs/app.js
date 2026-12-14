@@ -1068,7 +1068,20 @@
     render();
     if (location.hash !== '#/compartido' && !location.hash.startsWith('#/config/')) cargarEventos();
 
-    if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(console.error);
+    if ('serviceWorker' in navigator) {
+      const habiaControlador = !!navigator.serviceWorker.controller;
+      navigator.serviceWorker.register('sw.js').then((reg) => {
+        // Al volver a la app se revisa si hay una versión nueva publicada.
+        document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); });
+      }).catch(console.error);
+      // Cuando la versión nueva toma el control, se recarga una vez (salvo que haya una lectura en curso).
+      let recargando = false;
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (!habiaControlador || recargando || st.pendientes.some((p) => p.estado === 'leyendo')) return;
+        recargando = true;
+        location.reload();
+      });
+    }
   }
 
   init();
