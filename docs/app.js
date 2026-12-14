@@ -392,25 +392,29 @@
 
   // Tarjeta provisoria mientras Gemini lee una captura (o si la lectura falló).
   function tarjetaPendiente(p) {
-    const txt = { leyendo: 'Leyendo la imagen…', error: 'No se pudo leer · toca para completar', 'no-evento': 'No parece un evento · toca para revisar' }[p.estado];
+    const txt = { leyendo: p.link ? 'Leyendo el link…' : 'Leyendo la imagen…', error: 'No se pudo leer · toca para completar',
+      'no-evento': 'No parece un evento · toca para revisar', captura: 'Necesita una captura · toca para subirla' }[p.estado];
     return `<button class="pase pendiente ${p.estado}" data-pid="${esc(p.pid)}" aria-label="${esc(txt)}">
       <span class="top"><span class="cat">${p.estado === 'leyendo' ? '<span class="mini-spinner" aria-hidden="true"></span>' : '<svg aria-hidden="true"><use href="#i-alerta"/></svg>'}<span class="cat-txt">${esc(txt)}</span></span></span>
       <span class="nombre">${p.estado === 'leyendo' ? 'Nuevo evento' : esc(p.ficha?.nombre || 'Evento sin leer')}</span>
-      <span class="avatar foto" aria-hidden="true">${imgSegura(p.mini) ? `<img src="${esc(p.mini)}" alt="">` : ''}</span>
-      <span class="pie"><span class="lugar">${p.estado === 'leyendo' ? 'Puedes seguir usando la app' : esc(p.error || '')}</span></span>
+      ${imgSegura(p.mini) ? `<span class="avatar foto" aria-hidden="true"><img src="${esc(p.mini)}" alt=""></span>`
+        : `<span class="avatar" aria-hidden="true"><svg class="ph"><use href="#${p.link ? 'i-link' : 'i-imagen'}"/></svg></span>`}
+      <span class="pie"><span class="lugar">${p.estado === 'leyendo' ? esc(p.link ? hostDe(p.link) : 'Puedes seguir usando la app') : esc(p.error || '')}</span></span>
     </button>`;
   }
 
   function abrirPendiente(pid) {
     const p = st.pendientes.find((x) => x.pid === pid);
     if (!p) return;
-    if (p.estado === 'leyendo') { snack('Todavía se está leyendo la imagen…'); return; }
+    if (p.estado === 'leyendo') { snack(p.link ? 'Todavía se está leyendo el link…' : 'Todavía se está leyendo la imagen…'); return; }
     st.pendientes = st.pendientes.filter((x) => x !== p);
+    if (p.estado === 'captura') { pedirCaptura(p.link, p.error); return; }
     st.previa = p.previa || null;
-    st.aviso = p.estado === 'no-evento' ? 'Gemini no reconoce un evento en esta imagen. Completa lo que falte o descártalo.'
+    st.aviso = p.estado === 'no-evento' ? `Gemini no reconoce un evento en ${p.link ? 'este link' : 'esta imagen'}. Completa lo que falte o descártalo.`
       : 'No se pudo leer automáticamente' + (p.error ? ' (' + p.error + ')' : '') + '. Completa la ficha a mano.';
-    abrirFicha(p.ficha || { miniatura: p.mini, fuente_url: p.extra.url || '', campos_a_revisar: [] });
+    abrirFicha(p.ficha || { miniatura: p.mini, fuente_url: p.link || p.extra.url || '', campos_a_revisar: [] });
   }
+  const hostDe = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
 
   /* ---------------- Detalle ---------------- */
   function pintarDetalle(id) {
@@ -696,68 +700,76 @@
   // "Leyendo…", y cuando Gemini termina el evento se guarda solo (marcado si hay dudas en lo crítico).
   async function procesarImagen(file, extra = {}) {
     if (!file || !file.type.startsWith('image/')) { snack('Eso no parece una imagen'); return; }
-    const p = { pid: 'p' + Date.now() + Math.random().toString(36).slice(2, 6), estado: 'leyendo', extra, mini: '' };
-    try { p.mini = await miniatura(file); } catch { /* sin miniatura */ }
-    st.pendientes.unshift(p);
-    history.replaceState(null, '', '#/');
-    navegar('#/', true);
-    pintarLista();
+    let mini = '';
+    try { mini = await miniatura(file); } catch { /* sin miniatura */ }
+    const p = nuevoPendiente({ extra, mini });
     try {
       const grande = await reducir(file, 1280, 0.8);
       p.previa = grande.dataUrl;
       const ficha = await api('extractImage', { base64: grande.base64, mime: 'image/jpeg', texto: extra.texto || '', url: extra.url || '' });
       ficha.miniatura = p.mini;
-      if (ficha.es_evento === false || !ficha.nombre) {
-        Object.assign(p, { estado: 'no-evento', ficha });
-      } else {
-        const unDia = !ficha.fecha_fin || ficha.fecha_fin === ficha.fecha_inicio;
-        const ev = { ...ficha, fecha_fin: unDia ? (ficha.fecha_inicio || '') : ficha.fecha_fin, estado: 'guardado',
-          campos_a_revisar: (ficha.campos_a_revisar || []).filter((c) => !(c === 'fecha_fin' && unDia)) };
-        delete ev.es_evento;
-        const guardado = await api('save', { evento: ev });
-        reemplazar(guardado);
-        st.pendientes = st.pendientes.filter((x) => x !== p);
-        const dudas = (guardado.campos_a_revisar || []).some((c) => CRITICOS.includes(c));
-        const ver = () => navegar('#/evento/' + encodeURIComponent(guardado.id));
-        if (demo()) snack(`Modo demostración: “${guardado.nombre}” no se guardó en tu hoja. Conecta tu script en Ajustes.`, 'Ver', ver);
-        else if (!pasaFiltros(guardado)) snack(`“${guardado.nombre}” quedó en tu billetera, pero no aparece con el filtro actual${guardado.fecha_inicio ? ' (fecha leída: ' + fechaCorta(guardado.fecha_inicio) + ' ' + guardado.fecha_inicio.slice(0, 4) + ')' : ''}.`, 'Ver', ver);
-        else snack(`“${guardado.nombre}” quedó en tu billetera${dudas ? '. Revisa el día, la hora o la comuna.' : '.'}`, 'Ver', ver);
-      }
-    } catch (e) {
-      const sesion = e.message === 'NECESITA_SESION' || e.code === 401;
-      Object.assign(p, { estado: 'error', error: sesion ? 'Tu sesión de Google venció' : (e.message || '') });
-      if (sesion) manejarError(e);
-    }
+      await guardarLeido(p, ficha);
+    } catch (e) { fallaPendiente(p, e); }
     if (location.hash === '#/' || location.hash === '') pintarLista();
   }
 
+  // Crea la tarjeta "Leyendo…" y vuelve a la billetera; la lectura sigue en segundo plano.
+  function nuevoPendiente(datos) {
+    const p = { pid: 'p' + Date.now() + Math.random().toString(36).slice(2, 6), estado: 'leyendo', mini: '', extra: {}, ...datos };
+    st.pendientes.unshift(p);
+    history.replaceState(null, '', '#/');
+    navegar('#/', true);
+    pintarLista();
+    return p;
+  }
+  function fallaPendiente(p, e) {
+    const sesion = e.message === 'NECESITA_SESION' || e.code === 401;
+    Object.assign(p, { estado: 'error', error: sesion ? 'Tu sesión de Google venció' : (e.message || '') });
+    if (sesion) manejarError(e);
+  }
+  // Guarda lo que leyó Gemini (o deja la tarjeta para revisar si no parece un evento).
+  async function guardarLeido(p, ficha) {
+    if (ficha.es_evento === false || !ficha.nombre) {
+      Object.assign(p, { estado: 'no-evento', ficha });
+    } else {
+      const unDia = !ficha.fecha_fin || ficha.fecha_fin === ficha.fecha_inicio;
+      const ev = { ...ficha, fecha_fin: unDia ? (ficha.fecha_inicio || '') : ficha.fecha_fin, estado: 'guardado',
+        campos_a_revisar: (ficha.campos_a_revisar || []).filter((c) => !(c === 'fecha_fin' && unDia)) };
+      delete ev.es_evento;
+      const guardado = await api('save', { evento: ev });
+      reemplazar(guardado);
+      st.pendientes = st.pendientes.filter((x) => x !== p);
+      const dudas = (guardado.campos_a_revisar || []).some((c) => CRITICOS.includes(c));
+      const ver = () => navegar('#/evento/' + encodeURIComponent(guardado.id));
+      if (demo()) snack(`Modo demostración: “${guardado.nombre}” no se guardó en tu hoja. Conecta tu script en Ajustes.`, 'Ver', ver);
+      else if (!pasaFiltros(guardado)) snack(`“${guardado.nombre}” quedó en tu billetera, pero no aparece con el filtro actual${guardado.fecha_inicio ? ' (fecha leída: ' + fechaCorta(guardado.fecha_inicio) + ' ' + guardado.fecha_inicio.slice(0, 4) + ')' : ''}.`, 'Ver', ver);
+      else snack(`“${guardado.nombre}” quedó en tu billetera${dudas ? '. Revisa el día, la hora o la comuna.' : '.'}`, 'Ver', ver);
+    }
+  }
+
+  // Pide una captura cuando el link no se puede leer (Instagram, páginas que bloquean la lectura).
+  function pedirCaptura(url, motivo) {
+    st.pendienteUrl = url;
+    navegar('#/nuevo', true);
+    $('#in-url').value = url;
+    const av = $('#nuevo-aviso'); av.textContent = motivo + ' Pega (Cmd+V) o sube una captura del evento.'; av.hidden = false;
+  }
+
+  // El link también se lee en segundo plano: se vuelve a la billetera con una tarjeta "Leyendo el link…".
   async function procesarUrl(url, texto = '') {
     // Instagram no deja leer posts ni historias sin sesión: se pide la captura de una vez.
     if (/^https?:\/\/([^/?#]+\.)?(instagram\.com|instagr\.am)([/?#]|$)/i.test(url)) {
-      st.pendienteUrl = url;
-      navegar('#/nuevo', true);
-      $('#in-url').value = url;
-      const av = $('#nuevo-aviso');
-      av.textContent = 'Instagram no deja leer publicaciones ni historias desde un link. Pega (Cmd+V) o sube una captura del evento.';
-      av.hidden = false;
+      pedirCaptura(url, 'Instagram no deja leer publicaciones ni historias desde un link.');
       return;
     }
-    navegar('#/leyendo', true);
-    $('#leyendo-txt').textContent = 'Leyendo el link…';
+    $('#in-url').value = '';
+    const p = nuevoPendiente({ link: url, extra: { url, texto } });
     try {
       const r = await api('extractUrl', { url, texto });
-      if (r.necesitaCaptura) {
-        st.aviso = r.motivo;
-        st.pendienteUrl = url;
-        navegar('#/nuevo', true);
-        $('#in-url').value = url;
-        const av = $('#nuevo-aviso'); av.textContent = r.motivo + ' Pega o sube una captura del evento.'; av.hidden = false;
-        return;
-      }
-      if (r.es_evento === false) st.aviso = 'No parece una página de evento. Completa lo que falte o descártalo.';
-      st.previa = null;
-      abrirFicha(r);
-    } catch (e) { if (!manejarError(e)) navegar('#/nuevo', true); }
+      if (r.necesitaCaptura) Object.assign(p, { estado: 'captura', error: r.motivo || 'No se pudo leer esta página.' });
+      else await guardarLeido(p, r);
+    } catch (e) { fallaPendiente(p, e); }
+    if (location.hash === '#/' || location.hash === '') pintarLista();
   }
 
   async function revisarCompartido() {
