@@ -320,7 +320,12 @@
   const icono = (c) => ICONO_CAT[c] || 'ph-ticket';
   const CRITICOS = ['fecha_inicio', 'horario', 'comuna'];
 
+  function pintarHoy() {
+    const t = new Date().toLocaleDateString('es-CL', { weekday: 'long', day: 'numeric', month: 'long' });
+    $('#hoy').textContent = t.charAt(0).toUpperCase() + t.slice(1);
+  }
   function pintarLista() {
+    pintarHoy();
     actualizarComunas();
     const hoy = hoyISO();
     const lista = st.eventos.filter(pasaFiltros).sort((a, b) => {
