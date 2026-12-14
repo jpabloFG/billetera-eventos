@@ -40,6 +40,15 @@
     if (iso === sumarDias(hoy, 1)) return 'Mañana';
     return d.toLocaleDateString('es-CL', { weekday: 'short', day: 'numeric', month: 'short' }).replace('.', '');
   }
+  // Para la tarjeta: un día ("vie, 11 dic") o un rango ("11→15 dic", "28 dic→3 ene").
+  function fechaPase(ev) {
+    const ini = ev.fecha_inicio, fin = ev.fecha_fin;
+    if (!ini || !fin || fin <= ini) return fechaCorta(ini);
+    const a = parseISO(ini), b = parseISO(fin);
+    const mes = (d) => d.toLocaleDateString('es-CL', { month: 'short' }).replace('.', '');
+    return a.getMonth() === b.getMonth() && a.getFullYear() === b.getFullYear()
+      ? `${a.getDate()}→${b.getDate()} ${mes(b)}` : `${a.getDate()} ${mes(a)}→${b.getDate()} ${mes(b)}`;
+  }
   function fechaLarga(ev) {
     if (!ev.fecha_inicio) return 'Por confirmar';
     const f = (iso) => parseISO(iso).toLocaleDateString('es-CL', { weekday: 'long', day: 'numeric', month: 'long' });
@@ -370,10 +379,10 @@
     const pasado = ev.fecha_inicio && (ev.fecha_fin || ev.fecha_inicio) < hoyISO();
     // En la tarjeta solo avisa si hay dudas en lo crítico: día, hora y comuna.
     const revisar = (ev.campos_a_revisar || []).some((c) => CRITICOS.includes(c));
-    return `<button class="pase cat-${esc(ev.categoria || 'otro')}${pasado ? ' pasado' : ''}"${estiloColor(ev)} data-id="${esc(ev.id)}" aria-label="${esc(ev.nombre)}, ${esc(fechaCorta(ev.fecha_inicio))}">
+    return `<button class="pase cat-${esc(ev.categoria || 'otro')}${pasado ? ' pasado' : ''}"${estiloColor(ev)} data-id="${esc(ev.id)}" aria-label="${esc(ev.nombre)}, ${esc(fechaPase(ev).replace('→', ' al '))}">
       <span class="top"><span class="cat"><svg class="ph" aria-hidden="true"><use href="#${icono(ev.categoria)}"/></svg><span class="cat-txt">${esc([ev.categoria || 'evento', ev.comuna].filter(Boolean).join(' · '))}</span></span>
         ${revisar ? '<span class="revisar" title="Revisar día, hora o comuna" aria-label="Revisar"><svg aria-hidden="true"><use href="#i-alerta"/></svg></span>' : ''}
-        <span class="fecha">${esc([fechaCorta(ev.fecha_inicio), horaInicio(ev.horario)].filter(Boolean).join(' · '))}</span></span>
+        <span class="fecha">${esc([fechaPase(ev), horaInicio(ev.horario)].filter(Boolean).join(' · '))}</span></span>
       <span class="nombre">${esc(ev.nombre)}</span>
       ${avatar(ev)}
       <span class="pie">${ev.avisar ? '<svg class="bell" aria-label="Con aviso" role="img"><use href="#i-campana"/></svg>' : ''}
