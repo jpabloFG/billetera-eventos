@@ -61,24 +61,27 @@
   </header>
   <div class="pad stack">
     <div id="nuevo-aviso" class="banner warn" role="status" hidden></div>
-    <p class="body-m muted">Comparte desde Instagram, Chrome u otra app con el botón <strong>Compartir → Eventos</strong>, o agrégalo aquí.</p>
-    <label class="option-card solo-movil" for="in-camara">
+    <p class="body-m muted solo-escritorio">Comparte desde Instagram, Chrome u otra app con el botón <strong>Compartir → Eventos</strong>, o agrégalo aquí.</p>
+    <!-- Teléfono: la foto es la opción principal; subir una captura queda como link secundario. -->
+    <label class="option-card primaria solo-movil" for="in-camara">
       <span class="option-icon"><svg class="ph" aria-hidden="true"><use href="#ph-camera"/></svg></span>
-      <span><strong class="title-s">Tomar foto</strong><span class="body-s muted">Apunta a un afiche o una pantalla. Gemini lo lee mientras sigues usando la app.</span></span>
+      <span><strong class="title-m">Tomar foto</strong><span class="body-m">Apunta a un afiche o una pantalla. Gemini lo lee mientras sigues usando la app.</span></span>
       <input id="in-camara" type="file" accept="image/*" capture="environment" class="visually-hidden">
     </label>
-    <label class="option-card" for="in-imagen">
+    <label class="link-secundario solo-movil" for="in-imagen">o sube una captura</label>
+    <p class="body-s muted solo-movil centrado">También puedes compartir desde Instagram, Chrome u otra app con <strong>Compartir → Eventos</strong>.</p>
+    <label class="option-card solo-escritorio" for="in-imagen">
       <span class="option-icon"><svg aria-hidden="true"><use href="#i-imagen"/></svg></span>
       <span><strong class="title-s">Subir captura o afiche</strong><span class="body-s muted">Gemini lee la imagen y arma la ficha. En el computador también puedes pegarla con Cmd+V o arrastrarla aquí.</span></span>
       <input id="in-imagen" type="file" accept="image/*" class="visually-hidden">
     </label>
-    <form id="form-link" class="option-card column">
+    <form id="form-link" class="option-card column solo-escritorio">
       <span class="row"><span class="option-icon"><svg aria-hidden="true"><use href="#i-link"/></svg></span>
         <span><strong class="title-s">Pegar link</strong><span class="body-s muted">Página del evento, Passline, Ticketplus, etc.</span></span></span>
       <div class="field"><input id="in-url" type="url" inputmode="url" placeholder="https://…" aria-label="Link del evento" required></div>
       <div class="row end"><button type="button" class="btn text" id="btn-pegar">Pegar</button><button class="btn filled">Leer link</button></div>
     </form>
-    <button class="option-card" id="btn-manual">
+    <button class="option-card solo-escritorio" id="btn-manual">
       <span class="option-icon"><svg aria-hidden="true"><use href="#i-editar"/></svg></span>
       <span><strong class="title-s">Completar a mano</strong><span class="body-s muted">Sin leer nada</span></span>
     </button>

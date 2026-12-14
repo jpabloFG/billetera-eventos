@@ -225,6 +225,14 @@ dialog.sheet .btn.text { display: flex; margin: 8px auto 0; }
 
 /* Tomar foto (solo en pantallas táctiles) y tarjetas que se están leyendo */
 @media (hover: hover) and (pointer: fine) { .solo-movil { display: none !important; } }
+@media not ((hover: hover) and (pointer: fine)) { .solo-escritorio { display: none !important; } }
+.option-card.primaria { flex-direction: column; align-items: flex-start; gap: 20px; padding: 28px 24px; border: 0; border-radius: 28px; background: var(--primary-container); color: var(--on-primary-container); min-height: 220px; justify-content: flex-end; }
+.option-card.primaria .option-icon { width: 64px; height: 64px; border-radius: 20px; background: var(--primary); color: var(--on-primary); }
+.option-card.primaria .option-icon svg { width: 36px; height: 36px; }
+.option-card.primaria > span:nth-child(2) { display: flex; flex-direction: column; gap: 4px; }
+.option-card.primaria .body-m { opacity: .85; }
+.link-secundario { display: block; text-align: center; color: var(--primary); font-weight: 500; text-decoration: underline; text-underline-offset: 3px; padding: 12px; cursor: pointer; }
+.centrado { text-align: center; }
 .pase.pendiente { --bg: #5C5F67; }
 .pase.pendiente.error, .pase.pendiente.no-evento { --bg: #8A4B00; }
 .avatar.foto { overflow: hidden; background: rgb(255 255 255 / .9); box-shadow: 0 0 0 2px rgb(255 255 255 / .35); }
