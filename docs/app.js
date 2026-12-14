@@ -772,6 +772,38 @@
     if (location.hash === '#/' || location.hash === '') pintarLista();
   }
 
+  // Lo que envía la extensión de Chrome llega a esta pestaña (sessionStorage + evento), nunca a otra página.
+  let esperaExtension = null;
+  function recibirExtension() {
+    const leer = () => {
+      const crudo = sessionStorage.getItem('ev.extension');
+      if (!crudo) return false;
+      sessionStorage.removeItem('ev.extension');
+      window.removeEventListener('ev-extension', alLlegar); clearTimeout(esperaExtension);
+      let d = {};
+      try { d = JSON.parse(crudo) || {}; } catch { /* datos dañados */ }
+      const url = /^https?:\/\//i.test(d.url || '') ? String(d.url) : '';
+      const titulo = String(d.titulo || '').slice(0, 300);
+      const img = /^data:image\/(jpeg|png);base64,/.test(d.imagen || '') ? d.imagen : '';
+      if (img) {
+        const [cab, b64] = img.split(',');
+        const tipo = cab.slice(5, cab.indexOf(';'));
+        const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+        procesarImagen(new File([bytes], 'captura.' + tipo.split('/')[1], { type: tipo }), { url, texto: titulo });
+      } else if (url) procesarUrl(url, titulo);
+      else { snack('No llegó nada desde la extensión'); navegar('#/', true); }
+      return true;
+    };
+    const alLlegar = () => leer();
+    if (leer()) return;
+    window.addEventListener('ev-extension', alLlegar);
+    clearTimeout(esperaExtension);
+    esperaExtension = setTimeout(() => {
+      window.removeEventListener('ev-extension', alLlegar);
+      if (location.hash === '#/extension') { snack('No llegó nada desde la extensión'); navegar('#/', true); }
+    }, 20000);
+  }
+
   async function revisarCompartido() {
     if (!('caches' in window)) return;
     const cache = await caches.open('share-inbox');
@@ -942,6 +974,7 @@
       case '#/leyendo': mostrar('leyendo'); break;
       case '#/ficha': if (!st.borrador) { navegar('#/', true); return; } mostrar('ficha'); break;
       case '#/ajustes': mostrar('ajustes'); pintarAjustes(); break;
+      case '#/extension': mostrar('leyendo'); $('#leyendo-txt').textContent = 'Recibiendo desde la extensión…'; recibirExtension(); break;
       case '#/compartido': mostrar('leyendo'); history.replaceState(null, '', '#/'); history.pushState(null, '', '#/leyendo'); revisarCompartido().catch((e) => { if (!manejarError(e)) navegar('#/nuevo', true); }); break;
       default: mostrar('wallet'); pintarLista();
     }

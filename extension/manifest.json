@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "Enviar a Mis eventos",
+  "version": "1.0.0",
+  "description": "Envía la página que estás viendo, o una captura de la pestaña, a tu billetera de eventos.",
+  "icons": { "128": "icon.png" },
+  "action": { "default_title": "Enviar a Mis eventos", "default_popup": "popup.html", "default_icon": { "128": "icon.png" } },
+  "background": { "service_worker": "fondo.js" },
+  "permissions": ["activeTab", "contextMenus", "scripting"],
+  "host_permissions": ["https://jpablofg.github.io/billetera-eventos/*"],
+  "commands": {
+    "_execute_action": { "suggested_key": { "default": "Alt+Shift+E" }, "description": "Abrir Enviar a Mis eventos" }
+  }
+}

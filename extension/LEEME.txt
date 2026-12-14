@@ -1,0 +1,15 @@
+Enviar a Mis eventos (extensión de Chrome, uso personal)
+
+Instalación:
+1. Descomprime esta carpeta en un lugar donde no la vayas a borrar (por ejemplo, Documentos).
+2. En Chrome abre chrome://extensions y activa "Modo de desarrollador" (arriba a la derecha).
+3. Toca "Cargar descomprimida" y elige la carpeta descomprimida.
+4. Fija la extensión en la barra (ícono de pieza de rompecabezas > alfiler).
+
+Uso:
+- Botón de la extensión (o Alt+Shift+E): "Enviar captura de la pestaña" o "Enviar solo el link".
+- Clic derecho en una página o en un link: opciones "Enviar ... a Mis eventos".
+Se abre tu billetera en una pestaña nueva y el evento se lee en segundo plano.
+
+Permisos: solo la pestaña activa cuando tocas la extensión, el menú del clic derecho y la página de tu billetera.
+La extensión no guarda tu sesión de Google ni la URL de tu script.
